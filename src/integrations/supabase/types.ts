@@ -14,16 +14,184 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_logs: {
+        Row: {
+          asset_id: string | null
+          contract_id: string | null
+          created_at: string
+          details: string | null
+          event_type: string
+          id: string
+          status: string
+          user_email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          asset_id?: string | null
+          contract_id?: string | null
+          created_at?: string
+          details?: string | null
+          event_type: string
+          id?: string
+          status: string
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          asset_id?: string | null
+          contract_id?: string | null
+          created_at?: string
+          details?: string | null
+          event_type?: string
+          id?: string
+          status?: string
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      contracts: {
+        Row: {
+          asset_id: string
+          consumer_id: string
+          created_at: string
+          expiry_date: string
+          id: string
+          provider_id: string
+          revoked: boolean
+        }
+        Insert: {
+          asset_id: string
+          consumer_id: string
+          created_at?: string
+          expiry_date: string
+          id?: string
+          provider_id: string
+          revoked?: boolean
+        }
+        Update: {
+          asset_id?: string
+          consumer_id?: string
+          created_at?: string
+          expiry_date?: string
+          id?: string
+          provider_id?: string
+          revoked?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contracts_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "data_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      data_assets: {
+        Row: {
+          asset_type: string
+          created_at: string
+          description: string | null
+          file_name: string | null
+          file_path: string | null
+          file_size: number | null
+          id: string
+          provider_id: string
+          text_content: string | null
+          title: string
+        }
+        Insert: {
+          asset_type: string
+          created_at?: string
+          description?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          file_size?: number | null
+          id?: string
+          provider_id: string
+          text_content?: string | null
+          title: string
+        }
+        Update: {
+          asset_type?: string
+          created_at?: string
+          description?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          file_size?: number | null
+          id?: string
+          provider_id?: string
+          text_content?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consumer_can_access_asset: {
+        Args: { _asset_id: string; _consumer_id: string }
+        Returns: boolean
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_contract_valid: {
+        Args: { _consumer_id: string; _contract_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "provider" | "consumer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +318,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "provider", "consumer"],
+    },
   },
 } as const
