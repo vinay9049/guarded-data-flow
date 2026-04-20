@@ -1,0 +1,115 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Upload, FileSignature, Inbox, ScrollText, ShieldCheck, AlertTriangle } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { PageHeader } from "@/components/DashboardShell";
+
+export const Route = createFileRoute("/dashboard/")({
+  component: Overview,
+});
+
+function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" }) {
+  const tones: Record<string, string> = {
+    default: "text-primary bg-primary/10",
+    success: "text-success bg-success/10",
+    warn: "text-warning bg-warning/10",
+  };
+  return (
+    <div className="rounded-xl border border-border bg-gradient-card p-5 shadow-card">
+      <div className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg ${tones[tone]}`}>
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="text-3xl font-bold">{value}</div>
+      <div className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
+function Overview() {
+  const { user, role } = useAuth();
+  const [stats, setStats] = useState({ assets: 0, contracts: 0, received: 0, alerts: 0 });
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const [assets, contracts, received, alerts] = await Promise.all([
+        supabase.from("data_assets").select("id", { count: "exact", head: true }).eq("provider_id", user.id),
+        supabase.from("contracts").select("id", { count: "exact", head: true }).eq("provider_id", user.id),
+        supabase.from("contracts").select("id", { count: "exact", head: true }).eq("consumer_id", user.id).eq("revoked", false).gt("expiry_date", new Date().toISOString()),
+        supabase.from("audit_logs").select("id", { count: "exact", head: true }).eq("status", "denied"),
+      ]);
+      setStats({
+        assets: assets.count ?? 0,
+        contracts: contracts.count ?? 0,
+        received: received.count ?? 0,
+        alerts: alerts.count ?? 0,
+      });
+    })();
+  }, [user]);
+
+  return (
+    <div>
+      <PageHeader
+        title={`Welcome back${user?.email ? `, ${user.email.split("@")[0]}` : ""}`}
+        subtitle="Your secure data sharing workspace"
+      />
+
+      <div className="mb-6 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
+        <div className="flex items-center gap-2 font-semibold text-primary">
+          <ShieldCheck className="h-4 w-4" /> You're signed in as {role?.toUpperCase()}
+        </div>
+        <div className="mt-1 text-muted-foreground">
+          {role === "provider" && "Upload data assets and create contracts with specific consumers and expiry dates."}
+          {role === "consumer" && "Access data assets shared with you under valid, non-expired contracts."}
+          {role === "admin" && "Review platform-wide activity and investigate denied access attempts in the audit log."}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {role === "provider" && (
+          <>
+            <StatCard icon={Upload} label="Data Assets" value={stats.assets} />
+            <StatCard icon={FileSignature} label="Contracts Issued" value={stats.contracts} />
+          </>
+        )}
+        {role === "consumer" && (
+          <StatCard icon={Inbox} label="Active Contracts" value={stats.received} tone="success" />
+        )}
+        {role === "admin" && (
+          <StatCard icon={AlertTriangle} label="Denied events" value={stats.alerts} tone="warn" />
+        )}
+      </div>
+
+      <div className="mt-10 grid gap-4 md:grid-cols-3">
+        {role === "provider" && (
+          <>
+            <QuickLink to="/dashboard/assets" icon={Upload} label="Upload an asset" text="Add a file or text payload" />
+            <QuickLink to="/dashboard/contracts" icon={FileSignature} label="Issue a contract" text="Grant a consumer time-bound access" />
+          </>
+        )}
+        {role === "consumer" && (
+          <QuickLink to="/dashboard/received" icon={Inbox} label="View shared data" text="Access assets you have contracts for" />
+        )}
+        {role === "admin" && (
+          <QuickLink to="/dashboard/audit" icon={ScrollText} label="Open audit log" text="Every event, timestamped" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function QuickLink({ to, icon: Icon, label, text }: { to: string; icon: typeof Upload; label: string; text: string }) {
+  return (
+    <Link
+      to={to}
+      className="group rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/40 hover:shadow-glow"
+    >
+      <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="font-semibold">{label}</div>
+      <div className="mt-1 text-sm text-muted-foreground">{text}</div>
+    </Link>
+  );
+}
