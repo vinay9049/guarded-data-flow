@@ -1,0 +1,168 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import { Download, FileText, File, Clock, ShieldCheck, Loader2, Eye } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { logAudit } from "@/lib/audit";
+import { PageHeader } from "@/components/DashboardShell";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/dashboard/received")({
+  component: ReceivedPage,
+});
+
+type Row = {
+  id: string;
+  asset_id: string;
+  expiry_date: string;
+  revoked: boolean;
+  data_assets: {
+    id: string;
+    title: string;
+    description: string | null;
+    asset_type: string;
+    file_name: string | null;
+    file_path: string | null;
+    text_content: string | null;
+  } | null;
+  profiles: { email: string; full_name: string | null } | null;
+};
+
+function ReceivedPage() {
+  const { user, role } = useAuth();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [preview, setPreview] = useState<Row | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data } = await supabase
+        .from("contracts")
+        .select("id, asset_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content), profiles:provider_id(email,full_name)")
+        .eq("consumer_id", user.id)
+        .order("created_at", { ascending: false });
+      setRows((data as any) ?? []);
+      setLoading(false);
+    })();
+  }, [user]);
+
+  if (role !== "consumer") {
+    return <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">Consumers only.</div>;
+  }
+
+  const accessAsset = async (row: Row) => {
+    if (!user || !row.data_assets) return;
+    // Server-side "smart contract" check
+    const { data: valid } = await supabase.rpc("is_contract_valid", {
+      _contract_id: row.id,
+      _consumer_id: user.id,
+    });
+    if (!valid) {
+      await logAudit({
+        event_type: "access_attempt",
+        status: "denied",
+        asset_id: row.asset_id,
+        contract_id: row.id,
+        details: row.revoked ? "Contract revoked" : "Contract expired or invalid",
+      });
+      toast.error("Access denied — contract is no longer valid");
+      return;
+    }
+    await logAudit({
+      event_type: "access_attempt",
+      status: "success",
+      asset_id: row.asset_id,
+      contract_id: row.id,
+      details: `Accessed "${row.data_assets.title}"`,
+    });
+    setPreview(row);
+  };
+
+  const download = async (row: Row) => {
+    if (!row.data_assets?.file_path) return;
+    const { data, error } = await supabase.storage
+      .from("data-assets")
+      .createSignedUrl(row.data_assets.file_path, 60);
+    if (error || !data) {
+      toast.error("Download failed");
+      await logAudit({ event_type: "download", status: "denied", asset_id: row.asset_id, contract_id: row.id });
+      return;
+    }
+    await logAudit({ event_type: "download", status: "success", asset_id: row.asset_id, contract_id: row.id });
+    window.open(data.signedUrl, "_blank");
+  };
+
+  return (
+    <div>
+      <PageHeader title="Shared with me" subtitle="Data assets under active contracts" />
+      {loading ? (
+        <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border p-16 text-center text-muted-foreground">
+          No contracts yet. Ask a provider to issue one to your account.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {rows.map((r) => {
+            const expired = new Date(r.expiry_date) < new Date();
+            const active = !r.revoked && !expired;
+            return (
+              <div key={r.id} className="rounded-xl border border-border bg-gradient-card p-5 shadow-card">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  {r.data_assets?.asset_type === "file" ? <File className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+                </div>
+                <h3 className="font-semibold">{r.data_assets?.title}</h3>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  From {r.profiles?.full_name ?? r.profiles?.email}
+                </div>
+                <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Clock className="h-3 w-3" />
+                  {active ? `Expires ${format(new Date(r.expiry_date), "MMM d, yyyy")}` : r.revoked ? "Revoked" : "Expired"}
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Button size="sm" disabled={!active} onClick={() => accessAsset(r)} className="flex-1 bg-gradient-primary text-primary-foreground">
+                    {active ? (<><Eye className="mr-1 h-3.5 w-3.5" /> Access</>) : "Unavailable"}
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-success" />
+              {preview?.data_assets?.title}
+            </DialogTitle>
+          </DialogHeader>
+          {preview?.data_assets?.description && (
+            <p className="text-sm text-muted-foreground">{preview.data_assets.description}</p>
+          )}
+          {preview?.data_assets?.asset_type === "text" ? (
+            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/30 p-4 text-sm font-mono whitespace-pre-wrap">
+              {preview.data_assets.text_content}
+            </pre>
+          ) : (
+            <div className="rounded-lg border border-border bg-muted/30 p-4">
+              <div className="mb-3 text-sm font-medium">{preview?.data_assets?.file_name}</div>
+              <Button onClick={() => preview && download(preview)} className="bg-gradient-primary text-primary-foreground">
+                <Download className="mr-1 h-4 w-4" /> Download file
+              </Button>
+            </div>
+          )}
+          <div className="rounded-lg border border-success/30 bg-success/5 p-3 text-xs text-success">
+            <div className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="h-3.5 w-3.5" /> Access verified</div>
+            <div className="mt-1 text-success/80">Contract valid until {preview && format(new Date(preview.expiry_date), "PPP")}. This access was recorded in the audit log.</div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

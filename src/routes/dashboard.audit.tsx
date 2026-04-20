@@ -1,0 +1,151 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import { CheckCircle2, XCircle, Filter, Loader2, ScrollText } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { PageHeader } from "@/components/DashboardShell";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+export const Route = createFileRoute("/dashboard/audit")({
+  component: AuditPage,
+});
+
+type Log = {
+  id: string;
+  user_email: string | null;
+  event_type: string;
+  status: string;
+  details: string | null;
+  created_at: string;
+};
+
+const EVENT_LABEL: Record<string, string> = {
+  login: "Login",
+  logout: "Logout",
+  signup: "Signup",
+  upload: "Asset upload",
+  contract_created: "Contract issued",
+  contract_revoked: "Contract revoked",
+  access_attempt: "Data access",
+  download: "File download",
+};
+
+function AuditPage() {
+  const { role } = useAuth();
+  const [logs, setLogs] = useState<Log[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<"all" | "success" | "denied">("all");
+  const [eventFilter, setEventFilter] = useState<string>("all");
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      let q = supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500);
+      if (statusFilter !== "all") q = q.eq("status", statusFilter);
+      if (eventFilter !== "all") q = q.eq("event_type", eventFilter);
+      const { data } = await q;
+      setLogs(data ?? []);
+      setLoading(false);
+    })();
+  }, [statusFilter, eventFilter]);
+
+  if (role !== "admin") {
+    return (
+      <div className="rounded-xl border border-border bg-card p-8 text-center">
+        <ScrollText className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+        <div className="font-semibold">Admins only</div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          The audit log is visible to platform administrators.
+        </p>
+      </div>
+    );
+  }
+
+  const denied = logs.filter(l => l.status === "denied").length;
+
+  return (
+    <div>
+      <PageHeader
+        title="Audit log"
+        subtitle="Every login, upload, and access attempt — recorded permanently"
+        actions={
+          <div className="flex gap-2">
+            <Select value={eventFilter} onValueChange={setEventFilter}>
+              <SelectTrigger className="w-40"><Filter className="mr-1 h-3 w-3" /><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All events</SelectItem>
+                {Object.entries(EVENT_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
+              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All status</SelectItem>
+                <SelectItem value="success">Success</SelectItem>
+                <SelectItem value="denied">Denied</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        }
+      />
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <div className="text-xs uppercase text-muted-foreground">Total events</div>
+          <div className="mt-1 text-2xl font-bold">{logs.length}</div>
+        </div>
+        <div className="rounded-xl border border-success/30 bg-success/5 p-4">
+          <div className="text-xs uppercase text-success">Success</div>
+          <div className="mt-1 text-2xl font-bold text-success">{logs.length - denied}</div>
+        </div>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <div className="text-xs uppercase text-destructive">Denied</div>
+          <div className="mt-1 text-2xl font-bold text-destructive">{denied}</div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3 text-left">Timestamp</th>
+                <th className="px-4 py-3 text-left">User</th>
+                <th className="px-4 py-3 text-left">Event</th>
+                <th className="px-4 py-3 text-left">Status</th>
+                <th className="px-4 py-3 text-left">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map(l => (
+                <tr key={l.id} className="border-t border-border hover:bg-muted/20">
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{format(new Date(l.created_at), "MMM d, HH:mm:ss")}</td>
+                  <td className="px-4 py-3">{l.user_email ?? <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-4 py-3">{EVENT_LABEL[l.event_type] ?? l.event_type}</td>
+                  <td className="px-4 py-3">
+                    {l.status === "success" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
+                        <CheckCircle2 className="h-3 w-3" /> Success
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
+                        <XCircle className="h-3 w-3" /> Denied
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{l.details ?? "—"}</td>
+                </tr>
+              ))}
+              {logs.length === 0 && (
+                <tr><td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">No events match the filters.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
