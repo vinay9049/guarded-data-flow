@@ -40,12 +40,17 @@ function ReceivedPage() {
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data } = await supabase
+      const { data: contracts } = await supabase
         .from("contracts")
-        .select("id, asset_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content), profiles:provider_id(email,full_name)")
+        .select("id, asset_id, provider_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content)")
         .eq("consumer_id", user.id)
         .order("created_at", { ascending: false });
-      setRows((data as any) ?? []);
+      const ids = Array.from(new Set((contracts ?? []).map(c => c.provider_id)));
+      const { data: profs } = ids.length
+        ? await supabase.from("profiles").select("id,email,full_name").in("id", ids)
+        : { data: [] as any[] };
+      const pm = new Map((profs ?? []).map(p => [p.id, p]));
+      setRows(((contracts as any[]) ?? []).map(c => ({ ...c, profiles: pm.get(c.provider_id) ?? null })));
       setLoading(false);
     })();
   }, [user]);

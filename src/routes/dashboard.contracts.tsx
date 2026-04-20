@@ -39,12 +39,17 @@ function ContractsPage() {
   const load = async () => {
     if (!user) return;
     setLoading(true);
-    const { data } = await supabase
+    const { data: contracts } = await supabase
       .from("contracts")
-      .select("*, data_assets(title), profiles:consumer_id(email, full_name)")
+      .select("*, data_assets(title)")
       .eq("provider_id", user.id)
       .order("created_at", { ascending: false });
-    setRows((data as any) ?? []);
+    const ids = Array.from(new Set((contracts ?? []).map(c => c.consumer_id)));
+    const { data: profs } = ids.length
+      ? await supabase.from("profiles").select("id,email,full_name").in("id", ids)
+      : { data: [] as any[] };
+    const pm = new Map((profs ?? []).map(p => [p.id, p]));
+    setRows(((contracts as any[]) ?? []).map(c => ({ ...c, profiles: pm.get(c.consumer_id) ?? null })));
     setLoading(false);
   };
 
