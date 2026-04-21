@@ -102,6 +102,11 @@ function SignInForm() {
       <Button type="submit" disabled={busy} className="w-full bg-gradient-primary text-primary-foreground">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign in"}
       </Button>
+      <div className="text-center">
+        <Link to="/forgot-password" className="text-xs text-muted-foreground hover:text-primary hover:underline">
+          Forgot your password?
+        </Link>
+      </div>
     </form>
   );
 }
