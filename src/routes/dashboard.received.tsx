@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Download, FileText, File, Clock, ShieldCheck, Loader2, Eye } from "lucide-react";
+import { Download, FileText, File, Clock, ShieldCheck, Loader2, Eye, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +9,7 @@ import { logAudit } from "@/lib/audit";
 import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ContractChatDialog } from "@/components/ContractChatDialog";
 
 export const Route = createFileRoute("/dashboard/received")({
   component: ReceivedPage,
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/dashboard/received")({
 type Row = {
   id: string;
   asset_id: string;
+  provider_id: string;
   expiry_date: string;
   revoked: boolean;
   data_assets: {
@@ -36,6 +38,7 @@ function ReceivedPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [chat, setChat] = useState<Row | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -132,6 +135,9 @@ function ReceivedPage() {
                   <Button size="sm" disabled={!active} onClick={() => accessAsset(r)} className="flex-1 bg-gradient-primary text-primary-foreground">
                     {active ? (<><Eye className="mr-1 h-3.5 w-3.5" /> Access</>) : "Unavailable"}
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => setChat(r)}>
+                    <MessageSquare className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
               </div>
             );
@@ -168,6 +174,16 @@ function ReceivedPage() {
           </div>
         </DialogContent>
       </Dialog>
+      {chat && (
+        <ContractChatDialog
+          open={!!chat}
+          onOpenChange={(v) => !v && setChat(null)}
+          contractId={chat.id}
+          counterpartyId={chat.provider_id}
+          counterpartyLabel={chat.profiles?.full_name ?? chat.profiles?.email ?? "Provider"}
+          assetTitle={chat.data_assets?.title ?? undefined}
+        />
+      )}
     </div>
   );
 }

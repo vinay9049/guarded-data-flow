@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { CalendarIcon, Plus, Ban, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { CalendarIcon, Plus, Ban, Loader2, CheckCircle2, XCircle, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ContractChatDialog } from "@/components/ContractChatDialog";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/contracts")({
@@ -35,6 +36,7 @@ function ContractsPage() {
   const [rows, setRows] = useState<ContractRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [chat, setChat] = useState<ContractRow | null>(null);
 
   const load = async () => {
     if (!user) return;
@@ -125,6 +127,9 @@ function ContractsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
+                      <Button variant="ghost" size="sm" onClick={() => setChat(r)}>
+                        <MessageSquare className="mr-1 h-3 w-3" /> Chat
+                      </Button>
                       {active && (
                         <Button variant="ghost" size="sm" onClick={() => revoke(r.id)}>
                           <Ban className="mr-1 h-3 w-3" /> Revoke
@@ -137,6 +142,16 @@ function ContractsPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {chat && (
+        <ContractChatDialog
+          open={!!chat}
+          onOpenChange={(v) => !v && setChat(null)}
+          contractId={chat.id}
+          counterpartyId={chat.consumer_id}
+          counterpartyLabel={chat.profiles?.full_name ?? chat.profiles?.email ?? "Consumer"}
+          assetTitle={chat.data_assets?.title}
+        />
       )}
     </div>
   );
