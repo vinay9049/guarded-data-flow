@@ -160,13 +160,13 @@ function CreateContractDialog({ onDone }: { onDone: () => void }) {
     (async () => {
       const { data: a } = await supabase.from("data_assets").select("id,title").eq("provider_id", user.id);
       setAssets(a ?? []);
-      // fetch consumer profiles via user_roles
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "consumer");
-      const ids = (roles ?? []).map(r => r.user_id);
-      if (ids.length) {
-        const { data: profs } = await supabase.from("profiles").select("id,email,full_name").in("id", ids);
-        setConsumers(profs ?? []);
-      }
+
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,email,full_name")
+        .order("full_name", { ascending: true });
+
+      setConsumers(profs ?? []);
     })();
   }, [user]);
 
