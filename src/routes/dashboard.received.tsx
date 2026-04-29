@@ -182,33 +182,75 @@ function ReceivedPage() {
         </div>
       )}
 
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
+      <Dialog open={!!preview} onOpenChange={(o) => { if (!o) { setPreview(null); setRisk(null); } }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-success" />
+              {risk?.decision === "denied" ? (
+                <ShieldAlert className="h-5 w-5 text-destructive" />
+              ) : risk?.decision === "restricted" ? (
+                <AlertTriangle className="h-5 w-5 text-warning" />
+              ) : (
+                <ShieldCheck className="h-5 w-5 text-success" />
+              )}
               {preview?.data_assets?.title}
             </DialogTitle>
           </DialogHeader>
-          {preview?.data_assets?.description && (
-            <p className="text-sm text-muted-foreground">{preview.data_assets.description}</p>
-          )}
-          {preview?.data_assets?.asset_type === "text" ? (
-            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/30 p-4 text-sm font-mono whitespace-pre-wrap">
-              {preview.data_assets.text_content}
-            </pre>
-          ) : (
-            <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <div className="mb-3 text-sm font-medium">{preview?.data_assets?.file_name}</div>
-              <Button onClick={() => preview && download(preview)} className="bg-gradient-primary text-primary-foreground">
-                <Download className="mr-1 h-4 w-4" /> Download file
-              </Button>
+
+          {risk && (
+            <div
+              className={`rounded-lg border p-3 text-xs ${
+                risk.decision === "denied"
+                  ? "border-destructive/40 bg-destructive/5 text-destructive"
+                  : risk.decision === "restricted"
+                  ? "border-warning/40 bg-warning/5 text-warning"
+                  : "border-success/40 bg-success/5 text-success"
+              }`}
+            >
+              <div className="flex items-center justify-between font-semibold">
+                <span>
+                  {risk.decision === "denied"
+                    ? "Access denied by AI policy"
+                    : risk.decision === "restricted"
+                    ? "Limited access — preview only"
+                    : "Full access granted"}
+                </span>
+                <span className="rounded-full border px-2 py-0.5 font-mono">
+                  Risk {risk.risk_score}/100 · {risk.sensitivity}
+                </span>
+              </div>
+              {risk.reasons.length > 0 && (
+                <ul className="mt-2 list-disc pl-4 opacity-90">
+                  {risk.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                </ul>
+              )}
+              <div className="mt-2 opacity-75">
+                Contract expires {preview && format(new Date(preview.expiry_date), "PPP")}. Recorded in the audit log.
+              </div>
             </div>
           )}
-          <div className="rounded-lg border border-success/30 bg-success/5 p-3 text-xs text-success">
-            <div className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="h-3.5 w-3.5" /> Access verified</div>
-            <div className="mt-1 text-success/80">Contract valid until {preview && format(new Date(preview.expiry_date), "PPP")}. This access was recorded in the audit log.</div>
-          </div>
+
+          {risk?.decision !== "denied" && preview?.data_assets?.description && (
+            <p className="text-sm text-muted-foreground">{preview.data_assets.description}</p>
+          )}
+
+          {risk?.decision !== "denied" && preview?.data_assets?.asset_type === "text" ? (
+            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/30 p-4 text-sm font-mono whitespace-pre-wrap">
+              {preview?.data_assets?.text_content}
+            </pre>
+          ) : risk?.decision !== "denied" && preview?.data_assets?.asset_type === "file" ? (
+            <div className="rounded-lg border border-border bg-muted/30 p-4">
+              <div className="mb-3 text-sm font-medium">{preview?.data_assets?.file_name}</div>
+              <Button
+                onClick={() => preview && download(preview)}
+                disabled={risk?.decision === "restricted"}
+                className="bg-gradient-primary text-primary-foreground"
+              >
+                <Download className="mr-1 h-4 w-4" />
+                {risk?.decision === "restricted" ? "Download blocked (limited access)" : "Download file"}
+              </Button>
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
       {chat && (
