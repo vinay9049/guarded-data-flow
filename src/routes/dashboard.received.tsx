@@ -74,34 +74,61 @@ function ReceivedPage() {
 
   const accessAsset = async (row: Row) => {
     if (!user || !row.data_assets) return;
-    // Server-side "smart contract" check
-    const { data: valid } = await supabase.rpc("is_contract_valid", {
+    const fp = await getDeviceFingerprint();
+
+    // AI risk-based smart contract evaluation
+    const { data: evalData, error: evalErr } = await supabase.rpc("evaluate_access_risk", {
       _contract_id: row.id,
       _consumer_id: user.id,
+      _device_fingerprint: fp,
     });
-    if (!valid) {
+
+    if (evalErr || !evalData || evalData.length === 0) {
+      toast.error("Could not evaluate access risk");
+      return;
+    }
+    const r = evalData[0] as RiskResult & { contract_valid: boolean };
+    const reasons = r.reasons ?? [];
+
+    if (r.decision === "denied") {
       await logAudit({
         event_type: "access_attempt",
         status: "denied",
         asset_id: row.asset_id,
         contract_id: row.id,
-        details: row.revoked ? "Contract revoked" : "Contract expired or invalid",
+        risk_score: r.risk_score,
+        decision: "denied",
+        reasons,
+        device_fingerprint: fp,
+        details: `Denied (risk ${r.risk_score})`,
       });
-      toast.error("Access denied — contract is no longer valid");
+      setRisk(r);
+      setPreview(row);
+      toast.error(`Access denied — risk score ${r.risk_score}`);
       return;
     }
+
     await logAudit({
       event_type: "access_attempt",
       status: "success",
       asset_id: row.asset_id,
       contract_id: row.id,
-      details: `Accessed "${row.data_assets.title}"`,
+      risk_score: r.risk_score,
+      decision: r.decision,
+      reasons,
+      device_fingerprint: fp,
+      details: `${r.decision === "restricted" ? "Limited" : "Full"} access (risk ${r.risk_score})`,
     });
+    setRisk(r);
     setPreview(row);
   };
 
   const download = async (row: Row) => {
     if (!row.data_assets?.file_path) return;
+    if (risk?.decision === "restricted") {
+      toast.error("Download blocked — limited access mode");
+      return;
+    }
     const { data, error } = await supabase.storage
       .from("data-assets")
       .createSignedUrl(row.data_assets.file_path, 60);
