@@ -126,37 +126,6 @@ function ReceivedPage() {
     setRisk(r);
     setPreview(row);
   };
-      await logAudit({
-        event_type: "access_attempt",
-        status: "denied",
-        asset_id: row.asset_id,
-        contract_id: row.id,
-        risk_score: r.risk_score,
-        decision: "denied",
-        reasons,
-        device_fingerprint: fp,
-        details: `Denied (risk ${r.risk_score})`,
-      });
-      setRisk(r);
-      setPreview(row);
-      toast.error(`Access denied — risk score ${r.risk_score}`);
-      return;
-    }
-
-    await logAudit({
-      event_type: "access_attempt",
-      status: "success",
-      asset_id: row.asset_id,
-      contract_id: row.id,
-      risk_score: r.risk_score,
-      decision: r.decision,
-      reasons,
-      device_fingerprint: fp,
-      details: `${r.decision === "restricted" ? "Limited" : "Full"} access (risk ${r.risk_score})`,
-    });
-    setRisk(r);
-    setPreview(row);
-  };
 
   const download = async (row: Row) => {
     if (!row.data_assets?.file_path) return;
