@@ -228,8 +228,13 @@ function ReceivedPage() {
                   {risk.reasons.map((r, i) => <li key={i}>{r}</li>)}
                 </ul>
               )}
-              <div className="mt-2 opacity-75">
-                Contract expires {preview && format(new Date(preview.expiry_date), "PPP")}. Recorded in the audit log.
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="opacity-75">
+                  Contract expires {preview && format(new Date(preview.expiry_date), "PPP")}. Recorded in the audit log.
+                </span>
+                <Button size="sm" variant="outline" onClick={() => setShowDetails(true)}>
+                  <Sparkles className="mr-1 h-3 w-3" /> View AI Details
+                </Button>
               </div>
             </div>
           )}
@@ -257,6 +262,7 @@ function ReceivedPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+      <RiskDetailsModal open={showDetails} onOpenChange={setShowDetails} risk={risk} />
       {chat && (
         <ContractChatDialog
           open={!!chat}
