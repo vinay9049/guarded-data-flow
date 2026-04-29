@@ -28,7 +28,14 @@ type Asset = {
   file_size: number | null;
   file_path: string | null;
   text_content: string | null;
+  sensitivity: string;
   created_at: string;
+};
+
+const SENS_STYLE: Record<string, string> = {
+  low: "bg-success/10 text-success border-success/30",
+  medium: "bg-warning/10 text-warning border-warning/30",
+  high: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
 const schema = z.object({
@@ -101,8 +108,11 @@ function AssetsPage() {
               </div>
               <h3 className="font-semibold">{a.title}</h3>
               {a.description && <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{a.description}</p>}
-              <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="rounded-full border border-border px-2 py-0.5 uppercase tracking-wider">{a.asset_type}</span>
+                <span className={`rounded-full border px-2 py-0.5 uppercase tracking-wider ${SENS_STYLE[a.sensitivity] ?? ""}`}>
+                  {a.sensitivity} sensitivity
+                </span>
                 {a.file_name && <span className="truncate">{a.file_name}</span>}
               </div>
             </div>
@@ -128,6 +138,7 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
   const [type, setType] = useState<"file" | "text">("file");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [sensitivity, setSensitivity] = useState<"low" | "medium" | "high">("medium");
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -158,6 +169,7 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
         title: title.trim(),
         description: description.trim() || null,
         asset_type: type,
+        sensitivity,
         text_content: type === "text" ? text : null,
         file_path: filePath,
         file_name: fileName,
