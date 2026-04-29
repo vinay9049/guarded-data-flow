@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Upload, FileSignature, Inbox, ScrollText, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Upload, FileSignature, Inbox, ScrollText, ShieldCheck, AlertTriangle, ShieldAlert, Activity } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/DashboardShell";
@@ -9,11 +9,12 @@ export const Route = createFileRoute("/dashboard/")({
   component: Overview,
 });
 
-function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" }) {
+function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" | "danger" }) {
   const tones: Record<string, string> = {
     default: "text-primary bg-primary/10",
     success: "text-success bg-success/10",
     warn: "text-warning bg-warning/10",
+    danger: "text-destructive bg-destructive/10",
   };
   return (
     <div className="rounded-xl border border-border bg-gradient-card p-5 shadow-card">
@@ -28,7 +29,8 @@ function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof
 
 function Overview() {
   const { user, role } = useAuth();
-  const [stats, setStats] = useState({ assets: 0, contracts: 0, received: 0, alerts: 0 });
+  const [stats, setStats] = useState({ assets: 0, contracts: 0, received: 0, alerts: 0, totalAccess: 0, restricted: 0, avgRisk: 0 });
+  const [highRiskUsers, setHighRiskUsers] = useState<Array<{ email: string; count: number; avg: number }>>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -39,14 +41,47 @@ function Overview() {
         supabase.from("contracts").select("id", { count: "exact", head: true }).eq("consumer_id", user.id).eq("revoked", false).gt("expiry_date", new Date().toISOString()),
         supabase.from("audit_logs").select("id", { count: "exact", head: true }).eq("status", "denied"),
       ]);
+
+      let totalAccess = 0, restricted = 0, avgRisk = 0;
+      if (role === "admin") {
+        const { data: accessLogs } = await supabase
+          .from("audit_logs")
+          .select("user_email, risk_score, decision")
+          .eq("event_type", "access_attempt")
+          .order("created_at", { ascending: false })
+          .limit(500);
+        const logs = accessLogs ?? [];
+        totalAccess = logs.length;
+        restricted = logs.filter(l => l.decision === "restricted").length;
+        const scored = logs.filter(l => typeof l.risk_score === "number");
+        avgRisk = scored.length ? Math.round(scored.reduce((s, l) => s + (l.risk_score ?? 0), 0) / scored.length) : 0;
+
+        const grouped = new Map<string, { count: number; total: number }>();
+        scored.forEach(l => {
+          const key = l.user_email ?? "unknown";
+          const v = grouped.get(key) ?? { count: 0, total: 0 };
+          v.count += 1;
+          v.total += l.risk_score ?? 0;
+          grouped.set(key, v);
+        });
+        const top = Array.from(grouped.entries())
+          .map(([email, v]) => ({ email, count: v.count, avg: Math.round(v.total / v.count) }))
+          .sort((a, b) => b.avg - a.avg)
+          .slice(0, 5);
+        setHighRiskUsers(top);
+      }
+
       setStats({
         assets: assets.count ?? 0,
         contracts: contracts.count ?? 0,
         received: received.count ?? 0,
         alerts: alerts.count ?? 0,
+        totalAccess,
+        restricted,
+        avgRisk,
       });
     })();
-  }, [user]);
+  }, [user, role]);
 
   return (
     <div>
