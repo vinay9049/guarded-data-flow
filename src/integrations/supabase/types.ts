@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_settings: {
+        Row: {
+          device_enabled: boolean
+          frequency_enabled: boolean
+          full_access_max: number
+          id: boolean
+          limited_access_max: number
+          sensitivity_high_mult: number
+          sensitivity_low_mult: number
+          sensitivity_medium_mult: number
+          time_based_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
+          device_enabled?: boolean
+          frequency_enabled?: boolean
+          full_access_max?: number
+          id?: boolean
+          limited_access_max?: number
+          sensitivity_high_mult?: number
+          sensitivity_low_mult?: number
+          sensitivity_medium_mult?: number
+          time_based_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          device_enabled?: boolean
+          frequency_enabled?: boolean
+          full_access_max?: number
+          id?: boolean
+          limited_access_max?: number
+          sensitivity_high_mult?: number
+          sensitivity_low_mult?: number
+          sensitivity_medium_mult?: number
+          time_based_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       app_feedback: {
         Row: {
           category: string
@@ -52,11 +91,14 @@ export type Database = {
           decision: string | null
           details: string | null
           device_fingerprint: string | null
+          device_score: number | null
           event_type: string
+          frequency_score: number | null
           id: string
           reasons: string[] | null
           risk_score: number | null
           status: string
+          time_score: number | null
           user_email: string | null
           user_id: string | null
         }
@@ -67,11 +109,14 @@ export type Database = {
           decision?: string | null
           details?: string | null
           device_fingerprint?: string | null
+          device_score?: number | null
           event_type: string
+          frequency_score?: number | null
           id?: string
           reasons?: string[] | null
           risk_score?: number | null
           status: string
+          time_score?: number | null
           user_email?: string | null
           user_id?: string | null
         }
@@ -82,11 +127,14 @@ export type Database = {
           decision?: string | null
           details?: string | null
           device_fingerprint?: string | null
+          device_score?: number | null
           event_type?: string
+          frequency_score?: number | null
           id?: string
           reasons?: string[] | null
           risk_score?: number | null
           status?: string
+          time_score?: number | null
           user_email?: string | null
           user_id?: string | null
         }
@@ -330,9 +378,12 @@ export type Database = {
         Returns: {
           contract_valid: boolean
           decision: string
+          device_score: number
+          frequency_score: number
           reasons: string[]
           risk_score: number
           sensitivity: string
+          time_score: number
         }[]
       }
       has_role: {
