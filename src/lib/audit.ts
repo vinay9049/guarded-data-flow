@@ -16,6 +16,10 @@ export async function logAudit(params: {
   details?: string;
   asset_id?: string;
   contract_id?: string;
+  risk_score?: number;
+  decision?: "allowed" | "restricted" | "denied";
+  reasons?: string[];
+  device_fingerprint?: string;
 }) {
   try {
     const { data: { user } } = await supabase.auth.getUser();
@@ -27,6 +31,10 @@ export async function logAudit(params: {
       details: params.details ?? null,
       asset_id: params.asset_id ?? null,
       contract_id: params.contract_id ?? null,
+      risk_score: params.risk_score ?? null,
+      decision: params.decision ?? null,
+      reasons: params.reasons ?? null,
+      device_fingerprint: params.device_fingerprint ?? null,
     });
   } catch (e) {
     console.error("audit log failed", e);
