@@ -18,6 +18,9 @@ type Log = {
   status: string;
   details: string | null;
   created_at: string;
+  risk_score: number | null;
+  decision: string | null;
+  reasons: string[] | null;
 };
 
 const EVENT_LABEL: Record<string, string> = {
@@ -116,12 +119,14 @@ function AuditPage() {
                 <th className="px-4 py-3 text-left">User</th>
                 <th className="px-4 py-3 text-left">Event</th>
                 <th className="px-4 py-3 text-left">Status</th>
+                <th className="px-4 py-3 text-left">Risk</th>
+                <th className="px-4 py-3 text-left">Decision</th>
                 <th className="px-4 py-3 text-left">Details</th>
               </tr>
             </thead>
             <tbody>
               {logs.map(l => (
-                <tr key={l.id} className="border-t border-border hover:bg-muted/20">
+                <tr key={l.id} className="border-t border-border hover:bg-muted/20 align-top">
                   <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{format(new Date(l.created_at), "MMM d, HH:mm:ss")}</td>
                   <td className="px-4 py-3">{l.user_email ?? <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-4 py-3">{EVENT_LABEL[l.event_type] ?? l.event_type}</td>
@@ -136,11 +141,32 @@ function AuditPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{l.details ?? "—"}</td>
+                  <td className="px-4 py-3">
+                    {l.risk_score !== null ? (
+                      <span className={`rounded-full px-2 py-0.5 font-mono text-xs ${
+                        l.risk_score >= 60 ? "bg-destructive/10 text-destructive" :
+                        l.risk_score >= 30 ? "bg-warning/10 text-warning" :
+                        "bg-success/10 text-success"
+                      }`}>{l.risk_score}</span>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-4 py-3">
+                    {l.decision ? (
+                      <span className="text-xs uppercase tracking-wider">{l.decision}</span>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground max-w-sm">
+                    <div>{l.details ?? "—"}</div>
+                    {l.reasons && l.reasons.length > 0 && (
+                      <ul className="mt-1 list-disc pl-4 text-xs opacity-80">
+                        {l.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                      </ul>
+                    )}
+                  </td>
                 </tr>
               ))}
               {logs.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">No events match the filters.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No events match the filters.</td></tr>
               )}
             </tbody>
           </table>

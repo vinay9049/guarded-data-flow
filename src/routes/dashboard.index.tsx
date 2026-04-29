@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Upload, FileSignature, Inbox, ScrollText, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Upload, FileSignature, Inbox, ScrollText, ShieldCheck, AlertTriangle, ShieldAlert, Activity } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/DashboardShell";
@@ -9,11 +9,12 @@ export const Route = createFileRoute("/dashboard/")({
   component: Overview,
 });
 
-function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" }) {
+function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" | "danger" }) {
   const tones: Record<string, string> = {
     default: "text-primary bg-primary/10",
     success: "text-success bg-success/10",
     warn: "text-warning bg-warning/10",
+    danger: "text-destructive bg-destructive/10",
   };
   return (
     <div className="rounded-xl border border-border bg-gradient-card p-5 shadow-card">
@@ -28,7 +29,8 @@ function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof
 
 function Overview() {
   const { user, role } = useAuth();
-  const [stats, setStats] = useState({ assets: 0, contracts: 0, received: 0, alerts: 0 });
+  const [stats, setStats] = useState({ assets: 0, contracts: 0, received: 0, alerts: 0, totalAccess: 0, restricted: 0, avgRisk: 0 });
+  const [highRiskUsers, setHighRiskUsers] = useState<Array<{ email: string; count: number; avg: number }>>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -39,14 +41,47 @@ function Overview() {
         supabase.from("contracts").select("id", { count: "exact", head: true }).eq("consumer_id", user.id).eq("revoked", false).gt("expiry_date", new Date().toISOString()),
         supabase.from("audit_logs").select("id", { count: "exact", head: true }).eq("status", "denied"),
       ]);
+
+      let totalAccess = 0, restricted = 0, avgRisk = 0;
+      if (role === "admin") {
+        const { data: accessLogs } = await supabase
+          .from("audit_logs")
+          .select("user_email, risk_score, decision")
+          .eq("event_type", "access_attempt")
+          .order("created_at", { ascending: false })
+          .limit(500);
+        const logs = accessLogs ?? [];
+        totalAccess = logs.length;
+        restricted = logs.filter(l => l.decision === "restricted").length;
+        const scored = logs.filter(l => typeof l.risk_score === "number");
+        avgRisk = scored.length ? Math.round(scored.reduce((s, l) => s + (l.risk_score ?? 0), 0) / scored.length) : 0;
+
+        const grouped = new Map<string, { count: number; total: number }>();
+        scored.forEach(l => {
+          const key = l.user_email ?? "unknown";
+          const v = grouped.get(key) ?? { count: 0, total: 0 };
+          v.count += 1;
+          v.total += l.risk_score ?? 0;
+          grouped.set(key, v);
+        });
+        const top = Array.from(grouped.entries())
+          .map(([email, v]) => ({ email, count: v.count, avg: Math.round(v.total / v.count) }))
+          .sort((a, b) => b.avg - a.avg)
+          .slice(0, 5);
+        setHighRiskUsers(top);
+      }
+
       setStats({
         assets: assets.count ?? 0,
         contracts: contracts.count ?? 0,
         received: received.count ?? 0,
         alerts: alerts.count ?? 0,
+        totalAccess,
+        restricted,
+        avgRisk,
       });
     })();
-  }, [user]);
+  }, [user, role]);
 
   return (
     <div>
@@ -77,9 +112,46 @@ function Overview() {
           <StatCard icon={Inbox} label="Active Contracts" value={stats.received} tone="success" />
         )}
         {role === "admin" && (
-          <StatCard icon={AlertTriangle} label="Denied events" value={stats.alerts} tone="warn" />
+          <>
+            <StatCard icon={Activity} label="Access requests" value={stats.totalAccess} />
+            <StatCard icon={ShieldAlert} label="Denied" value={stats.alerts} tone="danger" />
+            <StatCard icon={AlertTriangle} label="Restricted" value={stats.restricted} tone="warn" />
+            <StatCard icon={ShieldCheck} label="Avg risk score" value={stats.avgRisk} tone={stats.avgRisk >= 60 ? "danger" : stats.avgRisk >= 30 ? "warn" : "success"} />
+          </>
         )}
       </div>
+
+      {role === "admin" && (
+        <div className="mt-8 rounded-xl border border-border bg-card p-5 shadow-card">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <div className="font-semibold">High-risk users</div>
+              <div className="text-xs text-muted-foreground">Top 5 by average AI risk score over the last 500 access requests</div>
+            </div>
+            <Link to="/dashboard/audit" className="text-xs text-primary hover:underline">View audit log →</Link>
+          </div>
+          {highRiskUsers.length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">No risk data yet.</div>
+          ) : (
+            <div className="space-y-3">
+              {highRiskUsers.map(u => (
+                <div key={u.email} className="flex items-center gap-3">
+                  <div className="w-48 truncate text-sm">{u.email}</div>
+                  <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={`h-full ${u.avg >= 60 ? "bg-destructive" : u.avg >= 30 ? "bg-warning" : "bg-success"}`}
+                      style={{ width: `${u.avg}%` }}
+                    />
+                  </div>
+                  <div className="w-24 text-right font-mono text-xs text-muted-foreground">
+                    {u.avg}/100 · {u.count}x
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {role === "provider" && (

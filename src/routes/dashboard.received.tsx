@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Download, FileText, File, Clock, ShieldCheck, Loader2, Eye, MessageSquare } from "lucide-react";
+import { Download, FileText, File, Clock, ShieldCheck, ShieldAlert, Loader2, Eye, MessageSquare, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
+import { getDeviceFingerprint } from "@/lib/device";
 import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,8 +30,16 @@ type Row = {
     file_name: string | null;
     file_path: string | null;
     text_content: string | null;
+    sensitivity: string;
   } | null;
   profiles: { email: string; full_name: string | null } | null;
+};
+
+type RiskResult = {
+  risk_score: number;
+  decision: "allowed" | "restricted" | "denied";
+  reasons: string[];
+  sensitivity: string;
 };
 
 function ReceivedPage() {
@@ -38,6 +47,7 @@ function ReceivedPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [risk, setRisk] = useState<RiskResult | null>(null);
   const [chat, setChat] = useState<Row | null>(null);
 
   useEffect(() => {
@@ -45,7 +55,7 @@ function ReceivedPage() {
     (async () => {
       const { data: contracts } = await supabase
         .from("contracts")
-        .select("id, asset_id, provider_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content)")
+        .select("id, asset_id, provider_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content,sensitivity)")
         .eq("consumer_id", user.id)
         .order("created_at", { ascending: false });
       const ids = Array.from(new Set((contracts ?? []).map(c => c.provider_id)));
@@ -64,34 +74,61 @@ function ReceivedPage() {
 
   const accessAsset = async (row: Row) => {
     if (!user || !row.data_assets) return;
-    // Server-side "smart contract" check
-    const { data: valid } = await supabase.rpc("is_contract_valid", {
+    const fp = await getDeviceFingerprint();
+
+    // AI risk-based smart contract evaluation
+    const { data: evalData, error: evalErr } = await supabase.rpc("evaluate_access_risk", {
       _contract_id: row.id,
       _consumer_id: user.id,
+      _device_fingerprint: fp,
     });
-    if (!valid) {
+
+    if (evalErr || !evalData || evalData.length === 0) {
+      toast.error("Could not evaluate access risk");
+      return;
+    }
+    const r = evalData[0] as RiskResult & { contract_valid: boolean };
+    const reasons = r.reasons ?? [];
+
+    if (r.decision === "denied") {
       await logAudit({
         event_type: "access_attempt",
         status: "denied",
         asset_id: row.asset_id,
         contract_id: row.id,
-        details: row.revoked ? "Contract revoked" : "Contract expired or invalid",
+        risk_score: r.risk_score,
+        decision: "denied",
+        reasons,
+        device_fingerprint: fp,
+        details: `Denied (risk ${r.risk_score})`,
       });
-      toast.error("Access denied — contract is no longer valid");
+      setRisk(r);
+      setPreview(row);
+      toast.error(`Access denied — risk score ${r.risk_score}`);
       return;
     }
+
     await logAudit({
       event_type: "access_attempt",
       status: "success",
       asset_id: row.asset_id,
       contract_id: row.id,
-      details: `Accessed "${row.data_assets.title}"`,
+      risk_score: r.risk_score,
+      decision: r.decision,
+      reasons,
+      device_fingerprint: fp,
+      details: `${r.decision === "restricted" ? "Limited" : "Full"} access (risk ${r.risk_score})`,
     });
+    setRisk(r);
     setPreview(row);
   };
 
   const download = async (row: Row) => {
     if (!row.data_assets?.file_path) return;
+    if (risk?.decision === "restricted") {
+      toast.error("Download blocked — limited access mode");
+      return;
+    }
     const { data, error } = await supabase.storage
       .from("data-assets")
       .createSignedUrl(row.data_assets.file_path, 60);
@@ -145,33 +182,75 @@ function ReceivedPage() {
         </div>
       )}
 
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
+      <Dialog open={!!preview} onOpenChange={(o) => { if (!o) { setPreview(null); setRisk(null); } }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-success" />
+              {risk?.decision === "denied" ? (
+                <ShieldAlert className="h-5 w-5 text-destructive" />
+              ) : risk?.decision === "restricted" ? (
+                <AlertTriangle className="h-5 w-5 text-warning" />
+              ) : (
+                <ShieldCheck className="h-5 w-5 text-success" />
+              )}
               {preview?.data_assets?.title}
             </DialogTitle>
           </DialogHeader>
-          {preview?.data_assets?.description && (
-            <p className="text-sm text-muted-foreground">{preview.data_assets.description}</p>
-          )}
-          {preview?.data_assets?.asset_type === "text" ? (
-            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/30 p-4 text-sm font-mono whitespace-pre-wrap">
-              {preview.data_assets.text_content}
-            </pre>
-          ) : (
-            <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <div className="mb-3 text-sm font-medium">{preview?.data_assets?.file_name}</div>
-              <Button onClick={() => preview && download(preview)} className="bg-gradient-primary text-primary-foreground">
-                <Download className="mr-1 h-4 w-4" /> Download file
-              </Button>
+
+          {risk && (
+            <div
+              className={`rounded-lg border p-3 text-xs ${
+                risk.decision === "denied"
+                  ? "border-destructive/40 bg-destructive/5 text-destructive"
+                  : risk.decision === "restricted"
+                  ? "border-warning/40 bg-warning/5 text-warning"
+                  : "border-success/40 bg-success/5 text-success"
+              }`}
+            >
+              <div className="flex items-center justify-between font-semibold">
+                <span>
+                  {risk.decision === "denied"
+                    ? "Access denied by AI policy"
+                    : risk.decision === "restricted"
+                    ? "Limited access — preview only"
+                    : "Full access granted"}
+                </span>
+                <span className="rounded-full border px-2 py-0.5 font-mono">
+                  Risk {risk.risk_score}/100 · {risk.sensitivity}
+                </span>
+              </div>
+              {risk.reasons.length > 0 && (
+                <ul className="mt-2 list-disc pl-4 opacity-90">
+                  {risk.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                </ul>
+              )}
+              <div className="mt-2 opacity-75">
+                Contract expires {preview && format(new Date(preview.expiry_date), "PPP")}. Recorded in the audit log.
+              </div>
             </div>
           )}
-          <div className="rounded-lg border border-success/30 bg-success/5 p-3 text-xs text-success">
-            <div className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="h-3.5 w-3.5" /> Access verified</div>
-            <div className="mt-1 text-success/80">Contract valid until {preview && format(new Date(preview.expiry_date), "PPP")}. This access was recorded in the audit log.</div>
-          </div>
+
+          {risk?.decision !== "denied" && preview?.data_assets?.description && (
+            <p className="text-sm text-muted-foreground">{preview.data_assets.description}</p>
+          )}
+
+          {risk?.decision !== "denied" && preview?.data_assets?.asset_type === "text" ? (
+            <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/30 p-4 text-sm font-mono whitespace-pre-wrap">
+              {preview?.data_assets?.text_content}
+            </pre>
+          ) : risk?.decision !== "denied" && preview?.data_assets?.asset_type === "file" ? (
+            <div className="rounded-lg border border-border bg-muted/30 p-4">
+              <div className="mb-3 text-sm font-medium">{preview?.data_assets?.file_name}</div>
+              <Button
+                onClick={() => preview && download(preview)}
+                disabled={risk?.decision === "restricted"}
+                className="bg-gradient-primary text-primary-foreground"
+              >
+                <Download className="mr-1 h-4 w-4" />
+                {risk?.decision === "restricted" ? "Download blocked (limited access)" : "Download file"}
+              </Button>
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
       {chat && (

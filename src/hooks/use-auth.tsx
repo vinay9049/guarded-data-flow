@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { rememberDevice } from "@/lib/device";
 
 export type AppRole = "admin" | "provider" | "consumer";
 
@@ -40,11 +41,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Set up listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        setTimeout(() => { fetchRole(session.user.id); }, 0);
+        const uid = session.user.id;
+        setTimeout(() => {
+          fetchRole(uid);
+          if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+            rememberDevice(uid).catch(() => {});
+          }
+        }, 0);
       } else {
         setRole(null);
       }

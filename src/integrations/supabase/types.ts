@@ -49,9 +49,13 @@ export type Database = {
           asset_id: string | null
           contract_id: string | null
           created_at: string
+          decision: string | null
           details: string | null
+          device_fingerprint: string | null
           event_type: string
           id: string
+          reasons: string[] | null
+          risk_score: number | null
           status: string
           user_email: string | null
           user_id: string | null
@@ -60,9 +64,13 @@ export type Database = {
           asset_id?: string | null
           contract_id?: string | null
           created_at?: string
+          decision?: string | null
           details?: string | null
+          device_fingerprint?: string | null
           event_type: string
           id?: string
+          reasons?: string[] | null
+          risk_score?: number | null
           status: string
           user_email?: string | null
           user_id?: string | null
@@ -71,9 +79,13 @@ export type Database = {
           asset_id?: string | null
           contract_id?: string | null
           created_at?: string
+          decision?: string | null
           details?: string | null
+          device_fingerprint?: string | null
           event_type?: string
           id?: string
+          reasons?: string[] | null
+          risk_score?: number | null
           status?: string
           user_email?: string | null
           user_id?: string | null
@@ -166,6 +178,7 @@ export type Database = {
           file_size: number | null
           id: string
           provider_id: string
+          sensitivity: string
           text_content: string | null
           title: string
         }
@@ -178,6 +191,7 @@ export type Database = {
           file_size?: number | null
           id?: string
           provider_id: string
+          sensitivity?: string
           text_content?: string | null
           title: string
         }
@@ -190,8 +204,33 @@ export type Database = {
           file_size?: number | null
           id?: string
           provider_id?: string
+          sensitivity?: string
           text_content?: string | null
           title?: string
+        }
+        Relationships: []
+      }
+      known_devices: {
+        Row: {
+          fingerprint: string
+          first_seen: string
+          id: string
+          last_seen: string
+          user_id: string
+        }
+        Insert: {
+          fingerprint: string
+          first_seen?: string
+          id?: string
+          last_seen?: string
+          user_id: string
+        }
+        Update: {
+          fingerprint?: string
+          first_seen?: string
+          id?: string
+          last_seen?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -282,6 +321,20 @@ export type Database = {
         Returns: boolean
       }
       delete_my_account: { Args: never; Returns: undefined }
+      evaluate_access_risk: {
+        Args: {
+          _consumer_id: string
+          _contract_id: string
+          _device_fingerprint: string
+        }
+        Returns: {
+          contract_valid: boolean
+          decision: string
+          reasons: string[]
+          risk_score: number
+          sensitivity: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
