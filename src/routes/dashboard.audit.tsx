@@ -40,6 +40,8 @@ function AuditPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | "success" | "denied">("all");
   const [eventFilter, setEventFilter] = useState<string>("all");
+  const [riskFilter, setRiskFilter] = useState<"all" | "low" | "medium" | "high">("all");
+  const [decisionFilter, setDecisionFilter] = useState<"all" | "allowed" | "restricted" | "denied">("all");
 
   useEffect(() => {
     (async () => {
@@ -47,11 +49,15 @@ function AuditPage() {
       let q = supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500);
       if (statusFilter !== "all") q = q.eq("status", statusFilter);
       if (eventFilter !== "all") q = q.eq("event_type", eventFilter);
+      if (decisionFilter !== "all") q = q.eq("decision", decisionFilter);
+      if (riskFilter === "low") q = q.lt("risk_score", 30);
+      else if (riskFilter === "medium") q = q.gte("risk_score", 30).lte("risk_score", 60);
+      else if (riskFilter === "high") q = q.gt("risk_score", 60);
       const { data } = await q;
       setLogs(data ?? []);
       setLoading(false);
     })();
-  }, [statusFilter, eventFilter]);
+  }, [statusFilter, eventFilter, riskFilter, decisionFilter]);
 
   if (role !== "admin") {
     return (
@@ -73,7 +79,7 @@ function AuditPage() {
         title="Audit log"
         subtitle="Every login, upload, and access attempt — recorded permanently"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Select value={eventFilter} onValueChange={setEventFilter}>
               <SelectTrigger className="w-40"><Filter className="mr-1 h-3 w-3" /><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -86,6 +92,24 @@ function AuditPage() {
               <SelectContent>
                 <SelectItem value="all">All status</SelectItem>
                 <SelectItem value="success">Success</SelectItem>
+                <SelectItem value="denied">Denied</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={riskFilter} onValueChange={(v) => setRiskFilter(v as any)}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All risk levels</SelectItem>
+                <SelectItem value="low">Low (&lt;30)</SelectItem>
+                <SelectItem value="medium">Medium (30–60)</SelectItem>
+                <SelectItem value="high">High (&gt;60)</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={decisionFilter} onValueChange={(v) => setDecisionFilter(v as any)}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All decisions</SelectItem>
+                <SelectItem value="allowed">Allowed</SelectItem>
+                <SelectItem value="restricted">Restricted</SelectItem>
                 <SelectItem value="denied">Denied</SelectItem>
               </SelectContent>
             </Select>

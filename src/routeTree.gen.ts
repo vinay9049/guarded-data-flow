@@ -22,6 +22,7 @@ import { Route as DashboardFeedbackRouteImport } from './routes/dashboard.feedba
 import { Route as DashboardContractsRouteImport } from './routes/dashboard.contracts'
 import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
 import { Route as DashboardAssetsRouteImport } from './routes/dashboard.assets'
+import { Route as DashboardAiSettingsRouteImport } from './routes/dashboard.ai-settings'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -88,6 +89,11 @@ const DashboardAssetsRoute = DashboardAssetsRouteImport.update({
   path: '/assets',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAiSettingsRoute = DashboardAiSettingsRouteImport.update({
+  id: '/ai-settings',
+  path: '/ai-settings',
+  getParentRoute: () => DashboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/dashboard/ai-settings': typeof DashboardAiSettingsRoute
   '/dashboard/assets': typeof DashboardAssetsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/dashboard/ai-settings': typeof DashboardAiSettingsRoute
   '/dashboard/assets': typeof DashboardAssetsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/dashboard/ai-settings': typeof DashboardAiSettingsRoute
   '/dashboard/assets': typeof DashboardAssetsRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/forgot-password'
     | '/reset-password'
+    | '/dashboard/ai-settings'
     | '/dashboard/assets'
     | '/dashboard/audit'
     | '/dashboard/contracts'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/forgot-password'
     | '/reset-password'
+    | '/dashboard/ai-settings'
     | '/dashboard/assets'
     | '/dashboard/audit'
     | '/dashboard/contracts'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/forgot-password'
     | '/reset-password'
+    | '/dashboard/ai-settings'
     | '/dashboard/assets'
     | '/dashboard/audit'
     | '/dashboard/contracts'
@@ -282,10 +294,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAssetsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/ai-settings': {
+      id: '/dashboard/ai-settings'
+      path: '/ai-settings'
+      fullPath: '/dashboard/ai-settings'
+      preLoaderRoute: typeof DashboardAiSettingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
 interface DashboardRouteChildren {
+  DashboardAiSettingsRoute: typeof DashboardAiSettingsRoute
   DashboardAssetsRoute: typeof DashboardAssetsRoute
   DashboardAuditRoute: typeof DashboardAuditRoute
   DashboardContractsRoute: typeof DashboardContractsRoute
@@ -297,6 +317,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAiSettingsRoute: DashboardAiSettingsRoute,
   DashboardAssetsRoute: DashboardAssetsRoute,
   DashboardAuditRoute: DashboardAuditRoute,
   DashboardContractsRoute: DashboardContractsRoute,
@@ -321,12 +342,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
