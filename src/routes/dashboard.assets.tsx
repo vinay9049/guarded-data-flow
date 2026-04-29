@@ -214,6 +214,18 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
           <Label htmlFor="desc">Description</Label>
           <Textarea id="desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} />
         </div>
+        <div className="space-y-2">
+          <Label>Sensitivity level</Label>
+          <Select value={sensitivity} onValueChange={(v) => setSensitivity(v as any)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="low">Low — public-safe data</SelectItem>
+              <SelectItem value="medium">Medium — internal data</SelectItem>
+              <SelectItem value="high">High — confidential / regulated</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">High sensitivity applies stricter AI risk thresholds at access time.</p>
+        </div>
         {type === "file" ? (
           <div className="space-y-2">
             <Label htmlFor="file">File</Label>
