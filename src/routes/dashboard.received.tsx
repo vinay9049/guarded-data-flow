@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Download, FileText, File, Clock, ShieldCheck, Loader2, Eye, MessageSquare } from "lucide-react";
+import { Download, FileText, File, Clock, ShieldCheck, ShieldAlert, Loader2, Eye, MessageSquare, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
+import { getDeviceFingerprint } from "@/lib/device";
 import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,8 +30,16 @@ type Row = {
     file_name: string | null;
     file_path: string | null;
     text_content: string | null;
+    sensitivity: string;
   } | null;
   profiles: { email: string; full_name: string | null } | null;
+};
+
+type RiskResult = {
+  risk_score: number;
+  decision: "allowed" | "restricted" | "denied";
+  reasons: string[];
+  sensitivity: string;
 };
 
 function ReceivedPage() {
@@ -38,6 +47,7 @@ function ReceivedPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [risk, setRisk] = useState<RiskResult | null>(null);
   const [chat, setChat] = useState<Row | null>(null);
 
   useEffect(() => {
@@ -45,7 +55,7 @@ function ReceivedPage() {
     (async () => {
       const { data: contracts } = await supabase
         .from("contracts")
-        .select("id, asset_id, provider_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content)")
+        .select("id, asset_id, provider_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content,sensitivity)")
         .eq("consumer_id", user.id)
         .order("created_at", { ascending: false });
       const ids = Array.from(new Set((contracts ?? []).map(c => c.provider_id)));
