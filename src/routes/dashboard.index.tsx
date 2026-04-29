@@ -112,9 +112,46 @@ function Overview() {
           <StatCard icon={Inbox} label="Active Contracts" value={stats.received} tone="success" />
         )}
         {role === "admin" && (
-          <StatCard icon={AlertTriangle} label="Denied events" value={stats.alerts} tone="warn" />
+          <>
+            <StatCard icon={Activity} label="Access requests" value={stats.totalAccess} />
+            <StatCard icon={ShieldAlert} label="Denied" value={stats.alerts} tone="danger" />
+            <StatCard icon={AlertTriangle} label="Restricted" value={stats.restricted} tone="warn" />
+            <StatCard icon={ShieldCheck} label="Avg risk score" value={stats.avgRisk} tone={stats.avgRisk >= 60 ? "danger" : stats.avgRisk >= 30 ? "warn" : "success"} />
+          </>
         )}
       </div>
+
+      {role === "admin" && (
+        <div className="mt-8 rounded-xl border border-border bg-card p-5 shadow-card">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <div className="font-semibold">High-risk users</div>
+              <div className="text-xs text-muted-foreground">Top 5 by average AI risk score over the last 500 access requests</div>
+            </div>
+            <Link to="/dashboard/audit" className="text-xs text-primary hover:underline">View audit log →</Link>
+          </div>
+          {highRiskUsers.length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">No risk data yet.</div>
+          ) : (
+            <div className="space-y-3">
+              {highRiskUsers.map(u => (
+                <div key={u.email} className="flex items-center gap-3">
+                  <div className="w-48 truncate text-sm">{u.email}</div>
+                  <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={`h-full ${u.avg >= 60 ? "bg-destructive" : u.avg >= 30 ? "bg-warning" : "bg-success"}`}
+                      style={{ width: `${u.avg}%` }}
+                    />
+                  </div>
+                  <div className="w-24 text-right font-mono text-xs text-muted-foreground">
+                    {u.avg}/100 · {u.count}x
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {role === "provider" && (
