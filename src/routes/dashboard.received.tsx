@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Download, FileText, File, Clock, ShieldCheck, ShieldAlert, Loader2, Eye, MessageSquare, AlertTriangle } from "lucide-react";
+import { Download, FileText, File, Clock, ShieldCheck, ShieldAlert, Loader2, Eye, MessageSquare, AlertTriangle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ContractChatDialog } from "@/components/ContractChatDialog";
+import { RiskDetailsModal, type RiskBreakdown } from "@/components/RiskDetailsModal";
 
 export const Route = createFileRoute("/dashboard/received")({
   component: ReceivedPage,
@@ -35,12 +36,7 @@ type Row = {
   profiles: { email: string; full_name: string | null } | null;
 };
 
-type RiskResult = {
-  risk_score: number;
-  decision: "allowed" | "restricted" | "denied";
-  reasons: string[];
-  sensitivity: string;
-};
+type RiskResult = RiskBreakdown;
 
 function ReceivedPage() {
   const { user, role } = useAuth();
@@ -48,6 +44,7 @@ function ReceivedPage() {
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<Row | null>(null);
   const [risk, setRisk] = useState<RiskResult | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [chat, setChat] = useState<Row | null>(null);
 
   useEffect(() => {
@@ -89,8 +86,46 @@ function ReceivedPage() {
     }
     const r = evalData[0] as RiskResult & { contract_valid: boolean };
     const reasons = r.reasons ?? [];
+    const breakdownExtras = {
+      frequency_score: r.frequency_score,
+      time_score: r.time_score,
+      device_score: r.device_score,
+    };
 
     if (r.decision === "denied") {
+      await logAudit({
+        event_type: "access_attempt",
+        status: "denied",
+        asset_id: row.asset_id,
+        contract_id: row.id,
+        risk_score: r.risk_score,
+        decision: "denied",
+        reasons,
+        device_fingerprint: fp,
+        details: `Denied (risk ${r.risk_score})`,
+        ...breakdownExtras,
+      });
+      setRisk(r);
+      setPreview(row);
+      toast.error(`Access denied — risk score ${r.risk_score}`);
+      return;
+    }
+
+    await logAudit({
+      event_type: "access_attempt",
+      status: "success",
+      asset_id: row.asset_id,
+      contract_id: row.id,
+      risk_score: r.risk_score,
+      decision: r.decision,
+      reasons,
+      device_fingerprint: fp,
+      details: `${r.decision === "restricted" ? "Limited" : "Full"} access (risk ${r.risk_score})`,
+      ...breakdownExtras,
+    });
+    setRisk(r);
+    setPreview(row);
+  };
       await logAudit({
         event_type: "access_attempt",
         status: "denied",
