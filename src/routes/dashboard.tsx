@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { AIAssistantProvider } from "@/hooks/use-ai-assistant";
 import { DashboardShell } from "@/components/DashboardShell";
 
 export const Route = createFileRoute("/dashboard")({
@@ -25,8 +26,10 @@ function DashboardLayout() {
   }
 
   return (
-    <DashboardShell>
-      <Outlet />
-    </DashboardShell>
+    <AIAssistantProvider>
+      <DashboardShell>
+        <Outlet />
+      </DashboardShell>
+    </AIAssistantProvider>
   );
 }
