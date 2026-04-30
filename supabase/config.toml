@@ -1,1 +1,4 @@
 project_id = "mxytuthtatwetktesphr"
+
+[functions.ai-assistant]
+verify_jwt = false
