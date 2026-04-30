@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { CheckCircle2, XCircle, Filter, Loader2, ScrollText } from "lucide-react";
+import { CheckCircle2, XCircle, Filter, Loader2, ScrollText, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { useAIAssistant } from "@/hooks/use-ai-assistant";
 import { PageHeader } from "@/components/DashboardShell";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/dashboard/audit")({
@@ -36,6 +38,7 @@ const EVENT_LABEL: Record<string, string> = {
 
 function AuditPage() {
   const { role } = useAuth();
+  const { askAI } = useAIAssistant();
   const [logs, setLogs] = useState<Log[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | "success" | "denied">("all");
@@ -146,6 +149,7 @@ function AuditPage() {
                 <th className="px-4 py-3 text-left">Risk</th>
                 <th className="px-4 py-3 text-left">Decision</th>
                 <th className="px-4 py-3 text-left">Details</th>
+                <th className="px-4 py-3 text-left"></th>
               </tr>
             </thead>
             <tbody>
@@ -187,10 +191,25 @@ function AuditPage() {
                       </ul>
                     )}
                   </td>
+                  <td className="px-4 py-3">
+                    {l.event_type === "access_attempt" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          askAI(
+                            `Explain this access event for ${l.user_email ?? "user"}: status=${l.status}, decision=${l.decision ?? "n/a"}, risk score ${l.risk_score ?? "n/a"}, reasons: ${(l.reasons ?? []).join("; ") || "none"}. What does this mean and how could the user reduce risk?`,
+                          )
+                        }
+                      >
+                        <Sparkles className="mr-1 h-3 w-3" /> Ask AI
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {logs.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No events match the filters.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">No events match the filters.</td></tr>
               )}
             </tbody>
           </table>

@@ -29,6 +29,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     { to: "/dashboard/users", label: "All users", icon: Users, show: role === "admin" },
     { to: "/dashboard/audit", label: "Audit log", icon: ScrollText, show: role === "admin" },
     { to: "/dashboard/ai-settings", label: "AI Settings", icon: Sparkles, show: role === "admin" },
+    { to: "/dashboard/assistant", label: "AI Assistant", icon: Sparkles, show: true },
     { to: "/dashboard/feedback", label: "Feedback", icon: MessageSquare, show: true },
     { to: "/dashboard/settings", label: "Settings", icon: Settings, show: true },
   ];

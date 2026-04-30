@@ -21,6 +21,7 @@ import { Route as DashboardReceivedRouteImport } from './routes/dashboard.receiv
 import { Route as DashboardFeedbackRouteImport } from './routes/dashboard.feedback'
 import { Route as DashboardContractsRouteImport } from './routes/dashboard.contracts'
 import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
+import { Route as DashboardAssistantRouteImport } from './routes/dashboard.assistant'
 import { Route as DashboardAssetsRouteImport } from './routes/dashboard.assets'
 import { Route as DashboardAiSettingsRouteImport } from './routes/dashboard.ai-settings'
 
@@ -84,6 +85,11 @@ const DashboardAuditRoute = DashboardAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAssistantRoute = DashboardAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardAssetsRoute = DashboardAssetsRouteImport.update({
   id: '/assets',
   path: '/assets',
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard/ai-settings': typeof DashboardAiSettingsRoute
   '/dashboard/assets': typeof DashboardAssetsRoute
+  '/dashboard/assistant': typeof DashboardAssistantRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
   '/dashboard/feedback': typeof DashboardFeedbackRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard/ai-settings': typeof DashboardAiSettingsRoute
   '/dashboard/assets': typeof DashboardAssetsRoute
+  '/dashboard/assistant': typeof DashboardAssistantRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
   '/dashboard/feedback': typeof DashboardFeedbackRoute
@@ -135,6 +143,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard/ai-settings': typeof DashboardAiSettingsRoute
   '/dashboard/assets': typeof DashboardAssetsRoute
+  '/dashboard/assistant': typeof DashboardAssistantRoute
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
   '/dashboard/feedback': typeof DashboardFeedbackRoute
@@ -153,6 +162,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/dashboard/ai-settings'
     | '/dashboard/assets'
+    | '/dashboard/assistant'
     | '/dashboard/audit'
     | '/dashboard/contracts'
     | '/dashboard/feedback'
@@ -168,6 +178,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/dashboard/ai-settings'
     | '/dashboard/assets'
+    | '/dashboard/assistant'
     | '/dashboard/audit'
     | '/dashboard/contracts'
     | '/dashboard/feedback'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/dashboard/ai-settings'
     | '/dashboard/assets'
+    | '/dashboard/assistant'
     | '/dashboard/audit'
     | '/dashboard/contracts'
     | '/dashboard/feedback'
@@ -287,6 +299,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAuditRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/assistant': {
+      id: '/dashboard/assistant'
+      path: '/assistant'
+      fullPath: '/dashboard/assistant'
+      preLoaderRoute: typeof DashboardAssistantRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/assets': {
       id: '/dashboard/assets'
       path: '/assets'
@@ -307,6 +326,7 @@ declare module '@tanstack/react-router' {
 interface DashboardRouteChildren {
   DashboardAiSettingsRoute: typeof DashboardAiSettingsRoute
   DashboardAssetsRoute: typeof DashboardAssetsRoute
+  DashboardAssistantRoute: typeof DashboardAssistantRoute
   DashboardAuditRoute: typeof DashboardAuditRoute
   DashboardContractsRoute: typeof DashboardContractsRoute
   DashboardFeedbackRoute: typeof DashboardFeedbackRoute
@@ -319,6 +339,7 @@ interface DashboardRouteChildren {
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAiSettingsRoute: DashboardAiSettingsRoute,
   DashboardAssetsRoute: DashboardAssetsRoute,
+  DashboardAssistantRoute: DashboardAssistantRoute,
   DashboardAuditRoute: DashboardAuditRoute,
   DashboardContractsRoute: DashboardContractsRoute,
   DashboardFeedbackRoute: DashboardFeedbackRoute,
