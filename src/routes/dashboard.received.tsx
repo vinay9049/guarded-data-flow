@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ContractChatDialog } from "@/components/ContractChatDialog";
 import { RiskDetailsModal, type RiskBreakdown } from "@/components/RiskDetailsModal";
+import { useAIAssistant } from "@/hooks/use-ai-assistant";
 
 export const Route = createFileRoute("/dashboard/received")({
   component: ReceivedPage,
@@ -40,6 +41,7 @@ type RiskResult = RiskBreakdown;
 
 function ReceivedPage() {
   const { user, role } = useAuth();
+  const { askAI } = useAIAssistant();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<Row | null>(null);
@@ -232,9 +234,26 @@ function ReceivedPage() {
                 <span className="opacity-75">
                   Contract expires {preview && format(new Date(preview.expiry_date), "PPP")}. Recorded in the audit log.
                 </span>
-                <Button size="sm" variant="outline" onClick={() => setShowDetails(true)}>
-                  <Sparkles className="mr-1 h-3 w-3" /> View AI Details
-                </Button>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setShowDetails(true)}>
+                    <Sparkles className="mr-1 h-3 w-3" /> View AI Details
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const q =
+                        risk?.decision === "denied"
+                          ? `Why was my access to "${preview?.data_assets?.title}" denied? My risk score was ${risk?.risk_score}.`
+                          : risk?.decision === "restricted"
+                          ? `Why is my access to "${preview?.data_assets?.title}" limited? Risk score ${risk?.risk_score}.`
+                          : `Explain my access decision for "${preview?.data_assets?.title}" (risk ${risk?.risk_score}).`;
+                      askAI(q);
+                    }}
+                  >
+                    <Sparkles className="mr-1 h-3 w-3" /> Ask AI
+                  </Button>
+                </div>
               </div>
             </div>
           )}
