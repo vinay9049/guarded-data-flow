@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Download, FileText, File, Clock, ShieldCheck, ShieldAlert, Loader2, Eye, MessageSquare, AlertTriangle, Sparkles } from "lucide-react";
+import { Download, FileText, File, Clock, ShieldCheck, ShieldAlert, Loader2, Eye, MessageSquare, AlertTriangle, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
+import { notifyContract } from "@/lib/notify";
 import { getDeviceFingerprint } from "@/lib/device";
 import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ type Row = {
   provider_id: string;
   expiry_date: string;
   revoked: boolean;
+  delete_requested_by: string | null;
   data_assets: {
     id: string;
     title: string;
@@ -49,23 +51,24 @@ function ReceivedPage() {
   const [showDetails, setShowDetails] = useState(false);
   const [chat, setChat] = useState<Row | null>(null);
 
-  useEffect(() => {
+  const load = async () => {
     if (!user) return;
-    (async () => {
-      const { data: contracts } = await supabase
-        .from("contracts")
-        .select("id, asset_id, provider_id, expiry_date, revoked, data_assets(id,title,description,asset_type,file_name,file_path,text_content,sensitivity)")
-        .eq("consumer_id", user.id)
-        .order("created_at", { ascending: false });
-      const ids = Array.from(new Set((contracts ?? []).map(c => c.provider_id)));
-      const { data: profs } = ids.length
-        ? await supabase.from("profiles").select("id,email,full_name").in("id", ids)
-        : { data: [] as any[] };
-      const pm = new Map((profs ?? []).map(p => [p.id, p]));
-      setRows(((contracts as any[]) ?? []).map(c => ({ ...c, profiles: pm.get(c.provider_id) ?? null })));
-      setLoading(false);
-    })();
-  }, [user]);
+    setLoading(true);
+    const { data: contracts } = await supabase
+      .from("contracts")
+      .select("id, asset_id, provider_id, expiry_date, revoked, delete_requested_by, data_assets(id,title,description,asset_type,file_name,file_path,text_content,sensitivity)")
+      .eq("consumer_id", user.id)
+      .order("created_at", { ascending: false });
+    const ids = Array.from(new Set((contracts ?? []).map((c: any) => c.provider_id)));
+    const { data: profs } = ids.length
+      ? await supabase.from("profiles").select("id,email,full_name").in("id", ids)
+      : { data: [] as any[] };
+    const pm = new Map((profs ?? []).map(p => [p.id, p]));
+    setRows(((contracts as any[]) ?? []).map(c => ({ ...c, profiles: pm.get(c.provider_id) ?? null })));
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, [user]);
 
   if (role !== "consumer") {
     return <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">Consumers only.</div>;
