@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { CalendarIcon, Plus, Ban, Loader2, CheckCircle2, XCircle, MessageSquare } from "lucide-react";
+import { CalendarIcon, Plus, Ban, Loader2, CheckCircle2, XCircle, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
+import { notifyContract } from "@/lib/notify";
 import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -26,6 +27,7 @@ type ContractRow = {
   consumer_id: string;
   expiry_date: string;
   revoked: boolean;
+  delete_requested_by: string | null;
   created_at: string;
   data_assets: { title: string } | null;
   profiles: { email: string; full_name: string | null } | null;
@@ -37,6 +39,7 @@ function ContractsPage() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState<ContractRow | null>(null);
+  const [editing, setEditing] = useState<ContractRow | null>(null);
 
   const load = async () => {
     if (!user) return;
@@ -46,7 +49,7 @@ function ContractsPage() {
       .select("*, data_assets(title)")
       .eq("provider_id", user.id)
       .order("created_at", { ascending: false });
-    const ids = Array.from(new Set((contracts ?? []).map(c => c.consumer_id)));
+    const ids = Array.from(new Set((contracts ?? []).map((c: any) => c.consumer_id)));
     const { data: profs } = ids.length
       ? await supabase.from("profiles").select("id,email,full_name").in("id", ids)
       : { data: [] as any[] };
@@ -66,6 +69,52 @@ function ContractsPage() {
     await supabase.from("contracts").update({ revoked: true }).eq("id", id);
     await logAudit({ event_type: "contract_revoked", status: "success", contract_id: id });
     toast.success("Contract revoked");
+    load();
+  };
+
+  const requestDelete = async (r: ContractRow) => {
+    if (!user) return;
+    if (r.delete_requested_by === user.id) {
+      toast.info("Delete already requested. Waiting for consumer to confirm.");
+      return;
+    }
+    if (r.delete_requested_by && r.delete_requested_by !== user.id) {
+      // consumer requested earlier — provider confirms => actually delete
+      const { error } = await supabase.from("contracts").delete().eq("id", r.id);
+      if (error) { toast.error(error.message); return; }
+      await notifyContract({
+        contract_id: r.id,
+        recipient_id: r.consumer_id,
+        type: "delete_confirmed",
+        message: `Contract for "${r.data_assets?.title ?? "asset"}" was confirmed deleted.`,
+      });
+      toast.success("Contract deleted");
+      load();
+      return;
+    }
+    if (!confirm("Request deletion of this contract? The consumer must confirm before it is deleted.")) return;
+    const { error } = await supabase.from("contracts").update({ delete_requested_by: user.id }).eq("id", r.id);
+    if (error) { toast.error(error.message); return; }
+    await notifyContract({
+      contract_id: r.id,
+      recipient_id: r.consumer_id,
+      type: "delete_requested",
+      message: `Provider requested to delete the contract for "${r.data_assets?.title ?? "asset"}". Open it to approve or decline.`,
+    });
+    toast.success("Delete request sent — awaiting consumer approval");
+    load();
+  };
+
+  const cancelDelete = async (r: ContractRow) => {
+    if (!user || r.delete_requested_by !== user.id) return;
+    await supabase.from("contracts").update({ delete_requested_by: null }).eq("id", r.id);
+    await notifyContract({
+      contract_id: r.id,
+      recipient_id: r.consumer_id,
+      type: "delete_cancelled",
+      message: `Provider cancelled the delete request for "${r.data_assets?.title ?? "asset"}".`,
+    });
+    toast.success("Delete request cancelled");
     load();
   };
 
@@ -106,6 +155,8 @@ function ContractsPage() {
               {rows.map((r) => {
                 const expired = new Date(r.expiry_date) < new Date();
                 const active = !r.revoked && !expired;
+                const consumerWantsDelete = r.delete_requested_by && r.delete_requested_by === r.consumer_id;
+                const meWantsDelete = user && r.delete_requested_by === user.id;
                 return (
                   <tr key={r.id} className="border-t border-border">
                     <td className="px-4 py-3 font-medium">{r.data_assets?.title ?? "—"}</td>
@@ -125,14 +176,35 @@ function ContractsPage() {
                           Expired
                         </span>
                       )}
+                      {consumerWantsDelete && (
+                        <div className="mt-1 text-[10px] text-warning">Consumer requested delete</div>
+                      )}
+                      {meWantsDelete && (
+                        <div className="mt-1 text-[10px] text-warning">Awaiting consumer approval</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button variant="ghost" size="sm" onClick={() => setChat(r)}>
                         <MessageSquare className="mr-1 h-3 w-3" /> Chat
                       </Button>
                       {active && (
-                        <Button variant="ghost" size="sm" onClick={() => revoke(r.id)}>
-                          <Ban className="mr-1 h-3 w-3" /> Revoke
+                        <>
+                          <Button variant="ghost" size="sm" onClick={() => setEditing(r)}>
+                            <Pencil className="mr-1 h-3 w-3" /> Edit
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => revoke(r.id)}>
+                            <Ban className="mr-1 h-3 w-3" /> Revoke
+                          </Button>
+                        </>
+                      )}
+                      {meWantsDelete ? (
+                        <Button variant="ghost" size="sm" onClick={() => cancelDelete(r)}>
+                          Cancel delete
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" size="sm" onClick={() => requestDelete(r)} className="text-destructive">
+                          <Trash2 className="mr-1 h-3 w-3" />
+                          {consumerWantsDelete ? "Confirm delete" : "Delete"}
                         </Button>
                       )}
                     </td>
@@ -151,6 +223,13 @@ function ContractsPage() {
           counterpartyId={chat.consumer_id}
           counterpartyLabel={chat.profiles?.full_name ?? chat.profiles?.email ?? "Consumer"}
           assetTitle={chat.data_assets?.title}
+        />
+      )}
+      {editing && (
+        <EditContractDialog
+          contract={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
         />
       )}
     </div>
@@ -175,12 +254,10 @@ function CreateContractDialog({ onDone }: { onDone: () => void }) {
     (async () => {
       const { data: a } = await supabase.from("data_assets").select("id,title").eq("provider_id", user.id);
       setAssets(a ?? []);
-
       const { data: profs } = await supabase
         .from("profiles")
         .select("id,email,full_name")
         .order("full_name", { ascending: true });
-
       setConsumers(profs ?? []);
     })();
   }, [user]);
@@ -255,5 +332,135 @@ function CreateContractDialog({ onDone }: { onDone: () => void }) {
         </Button>
       </form>
     </DialogContent>
+  );
+}
+
+function EditContractDialog({
+  contract, onClose, onSaved,
+}: {
+  contract: ContractRow;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { user } = useAuth();
+  const [assetId, setAssetId] = useState(contract.asset_id);
+  const [consumerId, setConsumerId] = useState(contract.consumer_id);
+  const [expiry, setExpiry] = useState<Date | undefined>(new Date(contract.expiry_date));
+  const [assets, setAssets] = useState<Array<{ id: string; title: string }>>([]);
+  const [consumers, setConsumers] = useState<Array<{ id: string; email: string; full_name: string | null }>>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data: a } = await supabase.from("data_assets").select("id,title").eq("provider_id", user.id);
+      setAssets(a ?? []);
+      const { data: profs } = await supabase.from("profiles").select("id,email,full_name").order("full_name");
+      setConsumers(profs ?? []);
+    })();
+  }, [user]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!expiry) { toast.error("Pick an expiry date"); return; }
+    setBusy(true);
+    const changes: string[] = [];
+    if (assetId !== contract.asset_id) {
+      const newTitle = assets.find(a => a.id === assetId)?.title ?? "asset";
+      changes.push(`asset changed to "${newTitle}"`);
+    }
+    if (consumerId !== contract.consumer_id) {
+      const np = consumers.find(c => c.id === consumerId);
+      changes.push(`consumer changed to ${np?.full_name ?? np?.email ?? consumerId}`);
+    }
+    if (expiry.toISOString() !== new Date(contract.expiry_date).toISOString()) {
+      changes.push(`expiry changed to ${format(expiry, "PPP")}`);
+    }
+    const { error } = await supabase.from("contracts").update({
+      asset_id: assetId,
+      consumer_id: consumerId,
+      expiry_date: expiry.toISOString(),
+    }).eq("id", contract.id);
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+
+    if (changes.length) {
+      // notify the (possibly new) consumer
+      await notifyContract({
+        contract_id: contract.id,
+        recipient_id: consumerId,
+        type: "contract_edited",
+        message: `Provider updated your contract: ${changes.join("; ")}.`,
+      });
+      // if consumer changed, also notify the previous consumer
+      if (consumerId !== contract.consumer_id) {
+        await notifyContract({
+          contract_id: contract.id,
+          recipient_id: contract.consumer_id,
+          type: "contract_edited",
+          message: `A contract you held was reassigned to another consumer.`,
+        });
+      }
+    }
+    toast.success("Contract updated");
+    onSaved();
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Edit contract</DialogTitle>
+          <DialogDescription>Changes will appear in the consumer's notifications.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Data asset</Label>
+            <Select value={assetId} onValueChange={setAssetId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {assets.map(a => <SelectItem key={a.id} value={a.id}>{a.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Authorized consumer</Label>
+            <Select value={consumerId} onValueChange={setConsumerId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {consumers.map(c => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.full_name ?? c.email} <span className="text-muted-foreground">· {c.email}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Expiry date</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !expiry && "text-muted-foreground")}>
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {expiry ? format(expiry, "PPP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={expiry}
+                  onSelect={setExpiry}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <Button type="submit" disabled={busy} className="w-full bg-gradient-primary text-primary-foreground">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
