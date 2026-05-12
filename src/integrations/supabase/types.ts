@@ -140,6 +140,39 @@ export type Database = {
         }
         Relationships: []
       }
+      contract_notifications: {
+        Row: {
+          actor_id: string | null
+          contract_id: string
+          created_at: string
+          id: string
+          message: string
+          read_at: string | null
+          recipient_id: string
+          type: string
+        }
+        Insert: {
+          actor_id?: string | null
+          contract_id: string
+          created_at?: string
+          id?: string
+          message: string
+          read_at?: string | null
+          recipient_id: string
+          type: string
+        }
+        Update: {
+          actor_id?: string | null
+          contract_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          read_at?: string | null
+          recipient_id?: string
+          type?: string
+        }
+        Relationships: []
+      }
       contract_ratings: {
         Row: {
           comment: string | null
@@ -183,6 +216,7 @@ export type Database = {
           asset_id: string
           consumer_id: string
           created_at: string
+          delete_requested_by: string | null
           expiry_date: string
           id: string
           provider_id: string
@@ -192,6 +226,7 @@ export type Database = {
           asset_id: string
           consumer_id: string
           created_at?: string
+          delete_requested_by?: string | null
           expiry_date: string
           id?: string
           provider_id: string
@@ -201,6 +236,7 @@ export type Database = {
           asset_id?: string
           consumer_id?: string
           created_at?: string
+          delete_requested_by?: string | null
           expiry_date?: string
           id?: string
           provider_id?: string
