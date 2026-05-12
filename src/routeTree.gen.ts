@@ -18,6 +18,7 @@ import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardUsersRouteImport } from './routes/dashboard.users'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardReceivedRouteImport } from './routes/dashboard.received'
+import { Route as DashboardNotificationsRouteImport } from './routes/dashboard.notifications'
 import { Route as DashboardFeedbackRouteImport } from './routes/dashboard.feedback'
 import { Route as DashboardContractsRouteImport } from './routes/dashboard.contracts'
 import { Route as DashboardAuditRouteImport } from './routes/dashboard.audit'
@@ -70,6 +71,11 @@ const DashboardReceivedRoute = DashboardReceivedRouteImport.update({
   path: '/received',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardFeedbackRoute = DashboardFeedbackRouteImport.update({
   id: '/feedback',
   path: '/feedback',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
   '/dashboard/feedback': typeof DashboardFeedbackRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/received': typeof DashboardReceivedRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/users': typeof DashboardUsersRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
   '/dashboard/feedback': typeof DashboardFeedbackRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/received': typeof DashboardReceivedRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/users': typeof DashboardUsersRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/dashboard/audit': typeof DashboardAuditRoute
   '/dashboard/contracts': typeof DashboardContractsRoute
   '/dashboard/feedback': typeof DashboardFeedbackRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/received': typeof DashboardReceivedRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/users': typeof DashboardUsersRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/dashboard/audit'
     | '/dashboard/contracts'
     | '/dashboard/feedback'
+    | '/dashboard/notifications'
     | '/dashboard/received'
     | '/dashboard/settings'
     | '/dashboard/users'
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/dashboard/audit'
     | '/dashboard/contracts'
     | '/dashboard/feedback'
+    | '/dashboard/notifications'
     | '/dashboard/received'
     | '/dashboard/settings'
     | '/dashboard/users'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/dashboard/audit'
     | '/dashboard/contracts'
     | '/dashboard/feedback'
+    | '/dashboard/notifications'
     | '/dashboard/received'
     | '/dashboard/settings'
     | '/dashboard/users'
@@ -278,6 +290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardReceivedRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/notifications': {
+      id: '/dashboard/notifications'
+      path: '/notifications'
+      fullPath: '/dashboard/notifications'
+      preLoaderRoute: typeof DashboardNotificationsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/feedback': {
       id: '/dashboard/feedback'
       path: '/feedback'
@@ -330,6 +349,7 @@ interface DashboardRouteChildren {
   DashboardAuditRoute: typeof DashboardAuditRoute
   DashboardContractsRoute: typeof DashboardContractsRoute
   DashboardFeedbackRoute: typeof DashboardFeedbackRoute
+  DashboardNotificationsRoute: typeof DashboardNotificationsRoute
   DashboardReceivedRoute: typeof DashboardReceivedRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardUsersRoute: typeof DashboardUsersRoute
@@ -343,6 +363,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAuditRoute: DashboardAuditRoute,
   DashboardContractsRoute: DashboardContractsRoute,
   DashboardFeedbackRoute: DashboardFeedbackRoute,
+  DashboardNotificationsRoute: DashboardNotificationsRoute,
   DashboardReceivedRoute: DashboardReceivedRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardUsersRoute: DashboardUsersRoute,
