@@ -16,22 +16,24 @@ export const Route = createFileRoute("/dashboard/")({
   component: Overview,
 });
 
-function StatCard({ icon: Icon, label, value, tone = "default" }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" | "danger" }) {
+function StatCard({ icon: Icon, label, value, tone = "default", to }: { icon: typeof Upload; label: string; value: string | number; tone?: "default" | "success" | "warn" | "danger"; to?: string }) {
   const tones: Record<string, string> = {
     default: "text-primary bg-primary/10",
     success: "text-success bg-success/10",
     warn: "text-warning bg-warning/10",
     danger: "text-destructive bg-destructive/10",
   };
-  return (
-    <div className="rounded-xl border border-border bg-gradient-card p-5 shadow-card">
+  const inner = (
+    <>
       <div className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg ${tones[tone]}`}>
         <Icon className="h-5 w-5" />
       </div>
       <div className="text-3xl font-bold">{value}</div>
       <div className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">{label}</div>
-    </div>
+    </>
   );
+  const cls = "block rounded-xl border border-border bg-gradient-card p-5 shadow-card transition hover:border-primary/40 hover:shadow-glow";
+  return to ? <Link to={to} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
 type TimelineRow = {
@@ -159,12 +161,12 @@ function Overview() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {role === "provider" && (
           <>
-            <StatCard icon={Upload} label="Data Assets" value={stats.assets} />
-            <StatCard icon={FileSignature} label="Contracts Issued" value={stats.contracts} />
+            <StatCard icon={Upload} label="Data Assets" value={stats.assets} to="/dashboard/assets" />
+            <StatCard icon={FileSignature} label="Contracts Issued" value={stats.contracts} to="/dashboard/contracts" />
           </>
         )}
         {role === "consumer" && (
-          <StatCard icon={Inbox} label="Active Contracts" value={stats.received} tone="success" />
+          <StatCard icon={Inbox} label="Active Contracts" value={stats.received} tone="success" to="/dashboard/received" />
         )}
         {role === "admin" && (
           <>
