@@ -150,6 +150,52 @@ function ReceivedPage() {
     window.open(data.signedUrl, "_blank");
   };
 
+  const requestDelete = async (r: Row) => {
+    if (!user) return;
+    if (r.delete_requested_by === user.id) {
+      toast.info("Delete already requested. Waiting for provider to confirm.");
+      return;
+    }
+    if (r.delete_requested_by && r.delete_requested_by !== user.id) {
+      // provider requested earlier — consumer confirms => delete
+      const { error } = await supabase.from("contracts").delete().eq("id", r.id);
+      if (error) { toast.error(error.message); return; }
+      await notifyContract({
+        contract_id: r.id,
+        recipient_id: r.provider_id,
+        type: "delete_confirmed",
+        message: `Consumer confirmed deletion of contract for "${r.data_assets?.title ?? "asset"}".`,
+      });
+      toast.success("Contract deleted");
+      load();
+      return;
+    }
+    if (!confirm("Request deletion of this contract? The provider must confirm before it is deleted.")) return;
+    const { error } = await supabase.from("contracts").update({ delete_requested_by: user.id }).eq("id", r.id);
+    if (error) { toast.error(error.message); return; }
+    await notifyContract({
+      contract_id: r.id,
+      recipient_id: r.provider_id,
+      type: "delete_requested",
+      message: `Consumer requested to delete the contract for "${r.data_assets?.title ?? "asset"}".`,
+    });
+    toast.success("Delete request sent — awaiting provider approval");
+    load();
+  };
+
+  const cancelDelete = async (r: Row) => {
+    if (!user || r.delete_requested_by !== user.id) return;
+    await supabase.from("contracts").update({ delete_requested_by: null }).eq("id", r.id);
+    await notifyContract({
+      contract_id: r.id,
+      recipient_id: r.provider_id,
+      type: "delete_cancelled",
+      message: `Consumer cancelled the delete request for "${r.data_assets?.title ?? "asset"}".`,
+    });
+    toast.success("Delete request cancelled");
+    load();
+  };
+
   return (
     <div>
       <PageHeader title="Shared with me" subtitle="Data assets under active contracts" />
@@ -164,6 +210,8 @@ function ReceivedPage() {
           {rows.map((r) => {
             const expired = new Date(r.expiry_date) < new Date();
             const active = !r.revoked && !expired;
+            const providerWantsDelete = r.delete_requested_by && r.delete_requested_by === r.provider_id;
+            const meWantsDelete = user && r.delete_requested_by === user.id;
             return (
               <div key={r.id} className="rounded-xl border border-border bg-gradient-card p-5 shadow-card">
                 <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -177,6 +225,16 @@ function ReceivedPage() {
                   <Clock className="h-3 w-3" />
                   {active ? `Expires ${format(new Date(r.expiry_date), "MMM d, yyyy")}` : r.revoked ? "Revoked" : "Expired"}
                 </div>
+                {providerWantsDelete && (
+                  <div className="mt-2 rounded-md border border-warning/30 bg-warning/5 px-2 py-1 text-[11px] text-warning">
+                    Provider requested deletion. Confirm to remove.
+                  </div>
+                )}
+                {meWantsDelete && (
+                  <div className="mt-2 rounded-md border border-warning/30 bg-warning/5 px-2 py-1 text-[11px] text-warning">
+                    Awaiting provider approval to delete.
+                  </div>
+                )}
                 <div className="mt-4 flex gap-2">
                   <Button size="sm" disabled={!active} onClick={() => accessAsset(r)} className="flex-1 bg-gradient-primary text-primary-foreground">
                     {active ? (<><Eye className="mr-1 h-3.5 w-3.5" /> Access</>) : "Unavailable"}
@@ -184,6 +242,15 @@ function ReceivedPage() {
                   <Button size="sm" variant="outline" onClick={() => setChat(r)}>
                     <MessageSquare className="h-3.5 w-3.5" />
                   </Button>
+                  {meWantsDelete ? (
+                    <Button size="sm" variant="outline" onClick={() => cancelDelete(r)}>
+                      Cancel
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => requestDelete(r)} className="text-destructive">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
             );
