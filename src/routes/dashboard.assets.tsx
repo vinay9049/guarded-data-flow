@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Upload, FileText, File, Trash2, Loader2, Plus } from "lucide-react";
+import { Upload, FileText, File, Trash2, Loader2, Plus, Pencil } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
