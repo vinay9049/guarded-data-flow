@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Upload, FileText, File, Trash2, Loader2, Plus } from "lucide-react";
+import { Upload, FileText, File, Trash2, Loader2, Plus, Pencil } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -48,6 +48,7 @@ function AssetsPage() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Asset | null>(null);
 
   const load = async () => {
     if (!user) return;
@@ -102,9 +103,14 @@ function AssetsPage() {
                 <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   {a.asset_type === "file" ? <File className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
                 </div>
-                <button onClick={() => handleDelete(a)} className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-destructive">
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setEditing(a)} className="text-muted-foreground hover:text-primary" aria-label="Edit asset">
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => handleDelete(a)} className="text-muted-foreground hover:text-destructive" aria-label="Delete asset">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               <h3 className="font-semibold">{a.title}</h3>
               {a.description && <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{a.description}</p>}
@@ -118,6 +124,13 @@ function AssetsPage() {
             </div>
           ))}
         </div>
+      )}
+      {editing && (
+        <EditAssetDialog
+          asset={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
+        />
       )}
     </div>
   );
@@ -242,5 +255,60 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
         </Button>
       </form>
     </DialogContent>
+  );
+}
+
+function EditAssetDialog({ asset, onClose, onSaved }: { asset: Asset; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(asset.title);
+  const [description, setDescription] = useState(asset.description ?? "");
+  const [sensitivity, setSensitivity] = useState<"low" | "medium" | "high">((asset.sensitivity as any) ?? "medium");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = schema.safeParse({ title, description });
+    if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    setBusy(true);
+    const { error } = await supabase.from("data_assets").update({
+      title: title.trim(),
+      description: description.trim() || null,
+      sensitivity,
+    }).eq("id", asset.id);
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Asset updated");
+    onSaved();
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Edit asset</DialogTitle></DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-title">Title</Label>
+            <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-desc">Description</Label>
+            <Textarea id="edit-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} />
+          </div>
+          <div className="space-y-2">
+            <Label>Sensitivity level</Label>
+            <Select value={sensitivity} onValueChange={(v) => setSensitivity(v as any)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="low">Low — public-safe data</SelectItem>
+                <SelectItem value="medium">Medium — internal data</SelectItem>
+                <SelectItem value="high">High — confidential / regulated</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" disabled={busy} className="w-full bg-gradient-primary text-primary-foreground">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

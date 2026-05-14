@@ -47,7 +47,16 @@ type TimelineRow = {
 
 function Overview() {
   const { user, role } = useAuth();
+  const [displayName, setDisplayName] = useState<string>("");
   const [stats, setStats] = useState({ assets: 0, contracts: 0, received: 0, alerts: 0, totalAccess: 0, restricted: 0, avgRisk: 0 });
+
+  useEffect(() => {
+    if (!user) { setDisplayName(""); return; }
+    const meta = (user.user_metadata?.full_name as string | undefined)?.trim();
+    if (meta) { setDisplayName(meta); return; }
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+      .then(({ data }) => setDisplayName((data?.full_name ?? "").trim()));
+  }, [user]);
   const [highRiskUsers, setHighRiskUsers] = useState<Array<{ email: string; count: number; avg: number }>>([]);
   const [timeline, setTimeline] = useState<TimelineRow[]>([]);
   const [assetTitles, setAssetTitles] = useState<Map<string, string>>(new Map());
@@ -132,7 +141,7 @@ function Overview() {
   return (
     <div>
       <PageHeader
-        title={`Welcome back${user?.email ? `, ${user.email.split("@")[0]}` : ""}`}
+        title={`Welcome back${displayName ? `, ${displayName}` : (user?.email ? `, ${user.email.split("@")[0]}` : "")}`}
         subtitle="Your secure data sharing workspace"
         actions={role === "admin" ? (
           <Button onClick={downloadReport} disabled={downloading} className="bg-gradient-primary text-primary-foreground">
