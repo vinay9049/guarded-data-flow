@@ -103,9 +103,14 @@ function AssetsPage() {
                 <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   {a.asset_type === "file" ? <File className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
                 </div>
-                <button onClick={() => handleDelete(a)} className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-destructive">
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setEditing(a)} className="text-muted-foreground hover:text-primary" aria-label="Edit asset">
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => handleDelete(a)} className="text-muted-foreground hover:text-destructive" aria-label="Delete asset">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               <h3 className="font-semibold">{a.title}</h3>
               {a.description && <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{a.description}</p>}
@@ -119,6 +124,13 @@ function AssetsPage() {
             </div>
           ))}
         </div>
+      )}
+      {editing && (
+        <EditAssetDialog
+          asset={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
+        />
       )}
     </div>
   );
