@@ -257,3 +257,58 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
     </DialogContent>
   );
 }
+
+function EditAssetDialog({ asset, onClose, onSaved }: { asset: Asset; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(asset.title);
+  const [description, setDescription] = useState(asset.description ?? "");
+  const [sensitivity, setSensitivity] = useState<"low" | "medium" | "high">((asset.sensitivity as any) ?? "medium");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = schema.safeParse({ title, description });
+    if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    setBusy(true);
+    const { error } = await supabase.from("data_assets").update({
+      title: title.trim(),
+      description: description.trim() || null,
+      sensitivity,
+    }).eq("id", asset.id);
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Asset updated");
+    onSaved();
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Edit asset</DialogTitle></DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-title">Title</Label>
+            <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-desc">Description</Label>
+            <Textarea id="edit-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} />
+          </div>
+          <div className="space-y-2">
+            <Label>Sensitivity level</Label>
+            <Select value={sensitivity} onValueChange={(v) => setSensitivity(v as any)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="low">Low — public-safe data</SelectItem>
+                <SelectItem value="medium">Medium — internal data</SelectItem>
+                <SelectItem value="high">High — confidential / regulated</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" disabled={busy} className="w-full bg-gradient-primary text-primary-foreground">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
