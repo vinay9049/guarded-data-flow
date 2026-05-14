@@ -141,7 +141,7 @@ function Overview() {
   return (
     <div>
       <PageHeader
-        title={`Welcome back${user?.email ? `, ${user.email.split("@")[0]}` : ""}`}
+        title={`Welcome back${displayName ? `, ${displayName}` : (user?.email ? `, ${user.email.split("@")[0]}` : "")}`}
         subtitle="Your secure data sharing workspace"
         actions={role === "admin" ? (
           <Button onClick={downloadReport} disabled={downloading} className="bg-gradient-primary text-primary-foreground">
