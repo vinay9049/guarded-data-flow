@@ -48,6 +48,7 @@ function AssetsPage() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Asset | null>(null);
 
   const load = async () => {
     if (!user) return;
