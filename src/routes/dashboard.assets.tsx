@@ -170,7 +170,7 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
       let fileName: string | null = null;
       let fileSize: number | null = null;
       if (type === "file" && file) {
-        const path = `${user.id}/${crypto.randomUUID()}-${file.name}`;
+        const path = `${user.id}/${safeUUID()}-${file.name}`;
         const { error: upErr } = await supabase.storage.from("data-assets").upload(path, file);
         if (upErr) throw upErr;
         filePath = path;
