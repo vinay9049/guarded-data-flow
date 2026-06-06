@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
+import { safeUUID } from "@/lib/uuid";
 import { PageHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -170,7 +171,7 @@ function UploadDialog({ onDone }: { onDone: () => void }) {
       let fileName: string | null = null;
       let fileSize: number | null = null;
       if (type === "file" && file) {
-        const path = `${user.id}/${crypto.randomUUID()}-${file.name}`;
+        const path = `${user.id}/${safeUUID()}-${file.name}`;
         const { error: upErr } = await supabase.storage.from("data-assets").upload(path, file);
         if (upErr) throw upErr;
         filePath = path;
